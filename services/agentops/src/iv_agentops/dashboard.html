@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgenticOps dashboard</title>
+<style>
+  :root {
+    color-scheme: light;
+    --surface-0: #f6f6f6; --surface-1: #ffffff; --line: #e4e4e4;
+    --text-primary: #191919; --text-secondary: #666666;
+    --series-1: #257de0; --series-1-hover: #1b64be;
+    --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --surface-0: #101010; --surface-1: #191919; --line: #333333;
+      --text-primary: #efefef; --text-secondary: #9c9c9c;
+      --series-1: #338ced; --series-1-hover: #6aabf1;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px; background: var(--surface-0); color: var(--text-primary);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; margin-bottom: 16px; }
+  h1 { font-size: 20px; margin: 0; }
+  h2 { font-size: 13px; font-weight: 600; margin: 0 0 10px; }
+  .muted { color: var(--text-secondary); }
+  .grid { display: grid; gap: 12px; }
+  .tiles { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); margin-bottom: 12px; }
+  .panels { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); margin-bottom: 12px; }
+  .card { background: var(--surface-1); border: 1px solid var(--line); border-radius: 8px; padding: 14px; min-width: 0; }
+  .tile .label { color: var(--text-secondary); font-size: 12px; }
+  .tile .value { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tile .note { color: var(--text-secondary); font-size: 12px; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 5px 10px 5px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--text-secondary); font-weight: 500; font-size: 12px; }
+  td.num, th.num { text-align: right; }
+  td.wrap { white-space: normal; }
+  svg { display: block; width: 100%; max-width: 460px; height: auto; }
+  svg text { font-size: 12px; fill: var(--text-secondary); }
+  svg text.value { fill: var(--text-primary); font-variant-numeric: tabular-nums; }
+  svg .axis { stroke: var(--line); stroke-width: 1; }
+  svg .bar { fill: var(--series-1); }
+  svg g.row:hover .bar, svg g.row:focus .bar { fill: var(--series-1-hover); }
+  svg g.row:focus { outline: none; }
+  svg .hit { fill: transparent; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 1px 9px; border-radius: 10px;
+           border: 1px solid var(--line); font-size: 12px; font-weight: 600; }
+  .badge .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-secondary); }
+  .badge.good .dot { background: var(--good); }
+  .badge.warning .dot { background: var(--warning); }
+  .badge.critical .dot { background: var(--critical); }
+  .empty { color: var(--text-secondary); padding: 6px 0; }
+  #tip { position: fixed; z-index: 5; pointer-events: none; display: none; padding: 6px 9px; border-radius: 6px;
+         background: var(--text-primary); color: var(--surface-1); font-size: 12px; max-width: 280px; }
+  #tip b { display: block; font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>AgenticOps</h1>
+  <span id="state" class="badge"><span class="dot"></span><span id="state-text">loading</span></span>
+  <span id="updated" class="muted"></span>
+</header>
+
+<section id="tiles" class="grid tiles" aria-label="Key figures"></section>
+
+<section class="grid panels">
+  <div class="card"><h2>Average step latency by agent (ms)</h2><div id="chart-latency"></div></div>
+  <div class="card"><h2>Average cost per verdict, by verdict (USD)</h2><div id="chart-cost"></div></div>
+  <div class="card"><h2>Runs by status</h2><div id="chart-status"></div></div>
+  <div class="card"><h2>Cache hit rate by layer (%)</h2><div id="chart-cache"></div></div>
+</section>
+
+<section class="grid panels">
+  <div class="card"><h2>Latency per agent</h2><div id="table-latency" class="scroll"></div></div>
+  <div class="card"><h2>Approvals and scorer fallbacks</h2><div id="table-approvals" class="scroll"></div>
+    <div id="table-fallbacks" class="scroll" style="margin-top:12px"></div></div>
+</section>
+
+<section class="card" style="margin-bottom:12px">
+  <h2>Recent runs</h2><div id="table-runs" class="scroll"></div>
+</section>
+
+<section class="card">
+  <h2>Drift <span id="drift-state" class="badge" style="margin-left:6px"><span class="dot"></span><span id="drift-text">no report</span></span>
+    <span id="drift-when" class="muted" style="font-weight:400;margin-left:6px"></span></h2>
+  <div class="grid panels" style="margin-bottom:0">
+    <div><div id="drift-figures" class="scroll"></div><div id="drift-flags" class="scroll" style="margin-top:12px"></div></div>
+    <div><h2>Verdict share in recent runs (%)</h2><div id="chart-verdicts"></div>
+      <h2 style="margin-top:14px">Cards by source</h2><div id="chart-sources"></div></div>
+  </div>
+</section>
+
+<div id="tip" role="status"></div>
+
+<script>
+(function () {
+  "use strict";
+  var REFRESH_MS = __REFRESH_MS__;
+  var SVG = "http://www.w3.org/2000/svg";
+  var tip = document.getElementById("tip");
+  var last = { summary: "", drift: "" };
+
+  // ---------------------------------------------------------------- small helpers
+  // Everything shown comes from trace data, so text only ever enters the page through textContent.
+  function el(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+  function svg(tag, attrs, text) {
+    var node = document.createElementNS(SVG, tag);
+    for (var key in attrs) node.setAttribute(key, attrs[key]);
+    if (text !== undefined) node.textContent = String(text);
+    return node;
+  }
+  function fill(id, nodes) {
+    var box = document.getElementById(id);
+    while (box.firstChild) box.removeChild(box.firstChild);
+    (Array.isArray(nodes) ? nodes : [nodes]).forEach(function (node) { box.appendChild(node); });
+  }
+  function num(value, digits) {
+    return Number(value || 0).toLocaleString("en-US", { maximumFractionDigits: digits === undefined ? 0 : digits });
+  }
+  function usd(value) { var v = Number(value || 0); return "$" + v.toFixed(v !== 0 && Math.abs(v) < 1 ? 4 : 2); }
+  function pct(value) { return (Number(value || 0) * 100).toFixed(1) + "%"; }
+  function ms(value) { var v = Number(value || 0); return v >= 10000 ? (v / 1000).toFixed(1) + " s" : num(v) + " ms"; }
+  function when(value) { var d = value ? new Date(value) : null; return d && !isNaN(d) ? d.toLocaleString() : ""; }
+
+  function showTip(label, value, x, y) {
+    while (tip.firstChild) tip.removeChild(tip.firstChild);
+    tip.appendChild(el("b", "", value));
+    tip.appendChild(el("span", "", label));
+    tip.style.display = "block";
+    tip.style.left = Math.min(x + 14, window.innerWidth - tip.offsetWidth - 8) + "px";
+    tip.style.top = Math.max(8, y - tip.offsetHeight - 10) + "px";
+  }
+  function hideTip() { tip.style.display = "none"; }
+
+  // ---------------------------------------------------------------- one bar chart for every figure
+  // Horizontal bars from one baseline, one colour (one series), the value written at the tip.
+  function bars(rows, format, max) {
+    if (!rows.length) return el("div", "empty", "No data yet.");
+    var W = 440, LABEL = 120, VALUE = 76, ROW = 26, THICK = 14, R = 4;
+    var span = W - LABEL - VALUE;
+    var top = Math.max.apply(null, rows.map(function (r) { return r.value; }).concat([max || 0])) || 1;
+    var chart = svg("svg", { viewBox: "0 0 " + W + " " + (rows.length * ROW + 4), role: "img" });
+    chart.appendChild(svg("line", { "class": "axis", x1: LABEL, x2: LABEL, y1: 0, y2: rows.length * ROW + 4 }));
+    rows.forEach(function (row, i) {
+      var y = i * ROW + 2 + (ROW - THICK) / 2;
+      var w = Math.max(row.value > 0 ? 2 : 0, span * row.value / top);
+      var r = Math.min(R, w / 2);
+      var shown = format(row.value);
+      var group = svg("g", { "class": "row", tabindex: "0", "aria-label": row.label + ": " + shown });
+      group.appendChild(svg("rect", { "class": "hit", x: 0, y: i * ROW + 2, width: W, height: ROW }));
+      var name = row.label.length > 18 ? row.label.slice(0, 17) + "…" : row.label;
+      group.appendChild(svg("text", { x: LABEL - 8, y: y + THICK - 3, "text-anchor": "end" }, name));
+      if (w > 0) {   // square at the baseline, rounded at the data end
+        group.appendChild(svg("path", { "class": "bar", d:
+          "M" + LABEL + " " + y + " h" + (w - r) + " a" + r + " " + r + " 0 0 1 " + r + " " + r +
+          " v" + (THICK - 2 * r) + " a" + r + " " + r + " 0 0 1 " + (-r) + " " + r + " H" + LABEL + " z" }));
+      }
+      group.appendChild(svg("text", { "class": "value", x: LABEL + w + 6, y: y + THICK - 3 }, shown));
+      group.addEventListener("pointermove", function (e) { showTip(row.label, row.detail || shown, e.clientX, e.clientY); });
+      group.addEventListener("pointerleave", hideTip);
+      group.addEventListener("focus", function () {
+        var box = group.getBoundingClientRect();
+        showTip(row.label, row.detail || shown, box.left + LABEL, box.top);
+      });
+      group.addEventListener("blur", hideTip);
+      chart.appendChild(group);
+    });
+    return chart;
+  }
+
+  function table(head, rows, numeric) {
+    if (!rows.length) return el("div", "empty", "Nothing recorded yet.");
+    var t = el("table"), thead = el("thead"), tr = el("tr"), tbody = el("tbody");
+    head.forEach(function (name, i) { tr.appendChild(el("th", numeric[i] ? "num" : "", name)); });
+    thead.appendChild(tr); t.appendChild(thead);
+    rows.forEach(function (cells) {
+      var line = el("tr");
+      cells.forEach(function (cell, i) { line.appendChild(el("td", numeric[i] ? "num" : (i === cells.length - 1 ? "wrap" : ""), cell)); });
+      tbody.appendChild(line);
+    });
+    t.appendChild(tbody);
+    return t;
+  }
+
+  function tile(label, value, note) {
+    var card = el("div", "card tile");
+    card.appendChild(el("div", "label", label));
+    card.appendChild(el("div", "value", value));
+    if (note) card.appendChild(el("div", "note", note));
+    return card;
+  }
+  function entries(object) { return Object.keys(object || {}).map(function (key) { return [key, object[key]]; }); }
+
+  // ---------------------------------------------------------------- /summary
+  function renderSummary(s) {
+    var cost = s.cost || {}, cache = s.cache || {}, fb = s.fallbacks || {}, ap = s.approvals || {};
+    var blocked = s.blocked_injections || {}, runs = s.runs || {}, latency = s.latency || {};
+    var statuses = entries(runs.by_status).map(function (e) { return e[1] + " " + e[0]; }).join(", ");
+    var verdicts = entries(s.verdicts).map(function (e) { return e[1] + " " + e[0]; }).join(", ");
+    fill("tiles", [
+      tile("Runs", num(runs.total), statuses),
+      tile("Verdicts", num(cost.verdicts), verdicts),
+      tile("Cost per verdict", usd(s.cost_per_verdict_usd), usd(cost.total_usd) + " spent in all"),
+      tile("Verdict run time", ms(latency.verdict_run_avg_ms), "p95 " + ms(latency.verdict_run_p95_ms)),
+      tile("Cache hit rate", pct(s.cache_hit_rate), num(cache.hits) + " of " + num(cache.lookups) + " lookups"),
+      tile("Scorer fallbacks", num(fb.scorer), "of " + num(fb.scored) + " scores (" + pct(fb.rate) + ")"),
+      tile("Approvals", num(ap.approved) + " / " + num(ap.declined), "approved / declined, " + num(ap.pending) + " pending"),
+      tile("Blocked injections", num(blocked.total), num(blocked.input_guard) + " inputs, " + num(blocked.sanitiser) + " in pages"),
+      tile("Failed steps", num(s.errors), "of " + num(s.steps) + " steps")
+    ]);
+
+    var agents = entries(latency.per_agent);
+    fill("chart-latency", bars(agents.map(function (e) {
+      return { label: e[0], value: e[1].avg_ms, detail: ms(e[1].avg_ms) + " average, " + ms(e[1].p95_ms) + " p95" };
+    }).sort(function (a, b) { return b.value - a.value; }), function (v) { return num(v); }));
+    fill("chart-cost", bars(entries(cost.by_verdict).map(function (e) {
+      return { label: e[0], value: e[1].avg_cost_usd, detail: usd(e[1].avg_cost_usd) + " each, " + e[1].count + " verdicts" };
+    }), usd));
+    fill("chart-status", bars(entries(runs.by_status).map(function (e) { return { label: e[0], value: e[1] }; }), num));
+    fill("chart-cache", bars(entries(cache.by_layer).map(function (e) {
+      return { label: e[0], value: e[1].rate * 100, detail: pct(e[1].rate) + " (" + e[1].hits + " of " + e[1].lookups + ")" };
+    }), function (v) { return v.toFixed(1) + "%"; }, 100));
+
+    fill("table-latency", table(["Agent", "Steps", "Avg", "p95", "Max", "Failed"], agents.map(function (e) {
+      return [e[0], num(e[1].steps), ms(e[1].avg_ms), ms(e[1].p95_ms), ms(e[1].max_ms), num(e[1].errors)];
+    }), [0, 1, 1, 1, 1, 1]));
+    fill("table-approvals", table(["Approval asked for", "Approved", "Declined"], entries(ap.by_action).map(function (e) {
+      return [e[0], num(e[1].approved), num(e[1].declined)];
+    }), [0, 1, 1]));
+    fill("table-fallbacks", table(["Scored dimension", "Scores", "Fallbacks"], entries(fb.by_dimension).map(function (e) {
+      return [e[0], num(e[1].scored), num(e[1].fallbacks)];
+    }), [0, 1, 1]));
+    fill("table-runs", table(["Run", "Kind", "Status", "Verdict", "Cost", "Time", "Steps", "Updated"],
+      (s.recent_runs || []).map(function (r) {
+        return [r.run_id, r.kind, r.status, (r.verdicts || []).join(", "), usd(r.cost), ms(r.latency), num(r.steps), when(r.updated_at)];
+      }), [0, 0, 0, 0, 1, 1, 1, 0]));
+  }
+
+  // ---------------------------------------------------------------- /drift/latest
+  function badge(id, textId, kind, text) {
+    document.getElementById(id).className = "badge " + kind;
+    document.getElementById(textId).textContent = text;
+  }
+  function renderDrift(d) {
+    if (!d) {
+      badge("drift-state", "drift-text", "", "no report yet");
+      document.getElementById("drift-when").textContent = "";
+      ["drift-figures", "drift-flags", "chart-verdicts", "chart-sources"].forEach(function (id) {
+        fill(id, el("div", "empty", "Run POST /drift/run to create the first report."));
+      });
+      return;
+    }
+    var flags = d.flags || [], kb = d.kb || {}, niches = d.niches || {}, verdicts = d.verdicts || {};
+    var shifted = flags.length > 0;
+    badge("drift-state", "drift-text", shifted ? "warning" : (d.status === "ok" ? "good" : ""),
+      shifted ? "⚠ " + flags.length + " shift" + (flags.length > 1 ? "s" : "") : (d.status === "ok" ? "✓ no shift" : d.status));
+    document.getElementById("drift-when").textContent = when(d.created_at) + (d.previous ? "" : " (first report, nothing to compare with)");
+    var figures = [
+      ["Cards", kb.cards === undefined ? "" : num(kb.cards)],
+      ["Newest fetch", kb.freshness_days === undefined || kb.freshness_days === null ? "" : num(kb.freshness_days, 1) + " days ago"],
+      ["Niches", niches.count === undefined ? "" : num(niches.count)],
+      ["Niche coverage", niches.coverage === undefined || niches.coverage === null ? "" : pct(niches.coverage)],
+      ["Verdicts compared", verdicts.total === undefined ? "" : num(verdicts.total) + " from " + num(verdicts.runs) + " runs"]
+    ];
+    entries(d.errors).forEach(function (e) { figures.push(["Not read: " + e[0], e[1]]); });
+    fill("drift-figures", table(["Figure", "Value"], figures, [0, 0]));
+    fill("drift-flags", flags.length ? table(["Shift", "Before", "Now", "Limit", "What changed"], flags.map(function (f) {
+      return [f.metric, f.previous === null ? "" : String(f.previous), String(f.current), String(f.threshold), f.message];
+    }), [0, 1, 1, 1, 0]) : el("div", "empty", "No value moved past its threshold."));
+    fill("chart-verdicts", bars(entries(verdicts.share).map(function (e) {
+      return { label: e[0], value: e[1] * 100, detail: pct(e[1]) + " (" + ((verdicts.counts || {})[e[0]] || 0) + " verdicts)" };
+    }), function (v) { return v.toFixed(1) + "%"; }, 100));
+    fill("chart-sources", bars(entries(kb.by_source).map(function (e) { return { label: e[0], value: e[1] }; })
+      .sort(function (a, b) { return b.value - a.value; }), num));
+  }
+
+  // ---------------------------------------------------------------- refresh
+  function load(path, key, render, missingIsEmpty) {
+    return fetch(path, { cache: "no-store" }).then(function (response) {
+      if (missingIsEmpty && response.status === 404) return null;
+      if (!response.ok) throw new Error(path + " answered " + response.status);
+      return response.json();
+    }).then(function (data) {
+      var copy = data ? Object.assign({}, data, { generated_at: "" }) : null;
+      var text = JSON.stringify(copy);
+      if (text !== last[key]) { last[key] = text; render(data); }   // redraw only when a figure changed
+      return data;
+    });
+  }
+  function refresh() {
+    Promise.all([
+      load("summary", "summary", renderSummary, false),
+      load("drift/latest", "drift", renderDrift, true)
+    ]).then(function (both) {
+      badge("state", "state-text", "good", "✓ live");
+      document.getElementById("updated").textContent = "updated " + when(both[0] && both[0].generated_at) +
+        ", refreshes every " + Math.round(REFRESH_MS / 1000) + " s";
+    }).catch(function (error) {
+      badge("state", "state-text", "critical", "✕ not updating");
+      document.getElementById("updated").textContent = String(error.message || error);
+    });
+  }
+  refresh();
+  setInterval(refresh, REFRESH_MS);
+})();
+</script>
+</body>
+</html>

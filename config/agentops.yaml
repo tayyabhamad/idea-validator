@@ -1,0 +1,21 @@
+# AgenticOps (M13). Thresholds are data, so changing one needs no rebuild.
+agentops_version: o1
+
+summary:
+  recent_runs: 20             # rows in the "recent runs" table of /summary and the dashboard
+  max_runs_in_memory: 2000    # the oldest runs leave the aggregates first; their trace files stay on disk
+
+# A drift report compares the knowledge base, the niches and the verdicts with the previous report.
+# A value that moves by more than its threshold is listed under `flags`.
+drift:
+  recent_runs: 200            # the verdict distribution is taken from this many of the newest runs
+  min_verdicts: 5             # with fewer verdicts on either side, the distribution is not compared
+  freshness_max_days: 7       # the newest fetch may be this old before it is flagged
+  card_count_drop: 0.10       # share of cards lost since the previous report
+  source_share_shift: 0.15    # absolute change in one source's share of all cards
+  niche_count_shift: 0.25     # relative change in the number of niches
+  niche_coverage_shift: 0.10  # absolute change in the share of product cards that sit in a niche
+  verdict_share_shift: 0.20   # absolute change in one verdict label's share
+
+dashboard:
+  refresh_seconds: 5
