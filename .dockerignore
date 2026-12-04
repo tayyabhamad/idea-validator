@@ -7,7 +7,7 @@
 **/.ruff_cache
 **/node_modules
 **/dist
-.venv
+**/.venv
 docs
 data
 traces
