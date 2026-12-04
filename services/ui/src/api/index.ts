@@ -2,12 +2,11 @@
 // module, so a mismatch with the gateway is fixed in one place.
 
 import { request, setSession } from './client';
-import { normalizeEvidence, normalizeVerdict, readVerdictResult } from './results';
+import { normalizeVerdict, readEvidence } from './results';
 import type {
   AuthResponse,
   ChallengeRequest,
   CompareResult,
-  CompareSide,
   DiscoverStarted,
   EvidenceItem,
   IdeaSummary,
@@ -101,7 +100,10 @@ export function challenge(ideaId: string, body: ChallengeRequest): Promise<RunSt
   return request<RunStarted>('POST', `/ideas/${id(ideaId)}/challenge`, { body });
 }
 
-/** Starts a what-if run. The gateway creates the next version of the idea. */
+/**
+ * Starts a what-if run. The run itself stores the outcome as the next version of the idea (the
+ * orchestrator's APPLY_CHANGE step), so the versions list has it once the run is done.
+ */
 export function whatIf(ideaId: string, body: WhatIfRequest): Promise<RunStarted> {
   return request<RunStarted>('POST', `/ideas/${id(ideaId)}/whatif`, { body });
 }
@@ -113,37 +115,27 @@ export async function listIdeas(signal?: AbortSignal): Promise<IdeaSummary[]> {
 export async function listVersions(ideaId: string, signal?: AbortSignal): Promise<IdeaVersion[]> {
   const body = rows(await request<unknown>('GET', `/ideas/${id(ideaId)}/versions`, { signal })) as IdeaVersion[];
   return body
-    .map((version) => ({
-      ...version,
-      verdict: normalizeVerdict(version.verdict),
-      evidence: version.evidence ? normalizeEvidence(version.evidence) : undefined,
-    }))
+    .map((version) => ({ ...version, change_note: version.change_note ?? '', verdict: normalizeVerdict(version.verdict) }))
     .sort((a, b) => a.version - b.version);
 }
 
 /**
- * The evidence a stored verdict cites. Uses the version's own `evidence` when the gateway
- * sends it, otherwise the result of the run that produced the verdict. Never fails the card:
- * without evidence the ids are shown unlinked.
+ * The evidence a stored verdict cites. The versions list does not carry it: it is in the result
+ * of the run that produced the verdict (a validate, what-if, challenge or discover run).
+ * Never fails the card: without evidence the ids are shown unlinked.
  */
 export async function evidenceFor(version: IdeaVersion, signal?: AbortSignal): Promise<EvidenceItem[]> {
-  if (version.evidence) return version.evidence;
   const runId = version.verdict?.run_id;
   if (!runId) return [];
   try {
-    return readVerdictResult((await getRun(runId, signal)).result)?.evidence ?? [];
+    return readEvidence((await getRun(runId, signal)).result, version.idea_id);
   } catch {
     return [];
   }
 }
 
-function normalizeSide(side: CompareSide): CompareSide {
-  const verdict = normalizeVerdict(side.verdict);
-  if (!verdict) throw new Error('The comparison is missing a verdict for one of the ideas.');
-  return { ...side, verdict };
-}
-
+/** The latest verdicts of two ideas, side by side. A side without a verdict has null fields. */
 export async function compare(a: string, b: string, signal?: AbortSignal): Promise<CompareResult> {
   const body = await request<CompareResult>('GET', `/compare?a=${id(a)}&b=${id(b)}`, { signal });
-  return { a: normalizeSide(body.a), b: normalizeSide(body.b) };
+  return { a: body.a, b: body.b, dimensions: Array.isArray(body.dimensions) ? body.dimensions : [] };
 }

@@ -31,10 +31,13 @@ def start_after(last_event_id: str | None) -> str:
 
 
 def closing_event(run: dict[str, Any]) -> RunEvent | None:
-    """For a run that is already over: the event that ends its stream, built from the stored status."""
+    """For a run that is already over: the event that ends its stream, built from the stored status.
+
+    Its data is the run's result itself, exactly as in the `result` event the orchestrator sent live.
+    """
     if run.get("status") == "done":
         result = run.get("result")
-        return RunEvent(type="result", message="run finished", data={"result": result} if result else {})
+        return RunEvent(type="result", message="run finished", data=result if isinstance(result, dict) else {})
     if run.get("status") == "failed":
         return RunEvent(type="error", message=str(run.get("error") or "run failed"))
     return None

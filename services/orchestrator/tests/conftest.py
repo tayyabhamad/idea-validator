@@ -125,6 +125,7 @@ class World:
         self.ingested = False
         # critic
         self.input_allowed = True
+        self.input_strips = ""  # a sentence the input rail removes from a text it allows
         self.guard_budget = "ask"
         self.supported: set[str] = set()
         # validators
@@ -350,7 +351,9 @@ class World:
     def _guard_input(self, request: httpx.Request, body: dict[str, Any]) -> httpx.Response:
         if not self.input_allowed:
             return httpx.Response(200, json={"allowed": False, "flags": ["injection"], "reason": "prompt injection"})
-        return httpx.Response(200, json={"allowed": True, "flags": [], "cleaned_text": body["text"]})
+        cleaned = body["text"].replace(self.input_strips, "").strip() if self.input_strips else body["text"]
+        flags = ["injection:stripped"] if cleaned != body["text"] else []
+        return httpx.Response(200, json={"allowed": True, "flags": flags, "cleaned_text": cleaned})
 
     def _check(self, request: httpx.Request, body: dict[str, Any]) -> httpx.Response:
         results = [

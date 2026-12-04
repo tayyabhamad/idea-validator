@@ -1,8 +1,8 @@
 // TypeScript mirror of libs/common/ivcommon/schemas.py. Field names and literals match the
 // Pydantic models one for one. Dates arrive as ISO strings.
 //
-// The second half of this file ("Assumed shapes") holds everything the contract in
-// docs/architecture.md section 4 leaves open. If the gateway disagrees, fix it there.
+// The second half of this file ("Gateway and run-result shapes") mirrors what the gateway and the
+// orchestrator really return, as tests/e2e exercises them. Change both sides together.
 
 export const DIMENSIONS = [
   'demand_pain',
@@ -251,47 +251,78 @@ export interface ChallengeRequest {
   claim?: string;
 }
 
-// ================================================================ Assumed shapes
-// The contract names these endpoints and results but does not define their bodies.
+// ================================================================ Gateway and run-result shapes
+// The bodies the gateway defines itself (services/gateway/src/iv_gateway/schemas.py) and the results the
+// orchestrator stores in `RunStatus.result` (docs/architecture.md sections 4 and 5).
 
-/** One row of `GET /ideas`. */
+/** The newest verdict of an idea, in short. */
+export interface LatestVerdict {
+  version: number;
+  verdict: VerdictLabel;
+  stability: Stability;
+  score: number | null;
+  confidence: number | null;
+}
+
+/** One row of `GET /ideas`, newest first. The text of an idea is on its versions. */
 export interface IdeaSummary {
   id: string;
   title: string;
-  text: string;
   source: 'own' | 'generated';
   created_at: string | null;
   latest_version: number;
+  latest_verdict: LatestVerdict | null;
 }
 
-/** One row of `GET /ideas/{id}/versions`: "each with its verdict if it has one". */
+/**
+ * One row of `GET /ideas/{id}/versions`, oldest first, with its verdict if it has one. The evidence a
+ * verdict cites is not here: it is in the result of the run that produced it (`verdict.run_id`).
+ */
 export interface IdeaVersion {
   idea_id: string;
   version: number;
+  /** The idea's title: a version changes the text, never the title. */
   title: string;
   text: string;
   /** What changed against the previous version, for example the what-if that was applied. */
-  note: string;
+  change_note: string;
   created_at: string | null;
   verdict: Verdict | null;
-  /** The evidence the verdict cites. When absent the card falls back to the run result. */
-  evidence?: EvidenceItem[];
 }
 
+/** One idea in a comparison: its latest verdict in short. The last five fields are null without a verdict. */
 export interface CompareSide {
   idea_id: string;
   title: string;
-  version: number;
-  verdict: Verdict;
+  version: number | null;
+  verdict: VerdictLabel | null;
+  stability: Stability | null;
+  score: number | null;
+  confidence: number | null;
 }
 
-/** `GET /compare?a=&b=` */
+/** One idea's score on one dimension. Null when the scorer abstained or the idea has no verdict. */
+export interface CompareCell {
+  score: number | null;
+  confidence: number | null;
+}
+
+export interface CompareDimension {
+  dimension: Dimension;
+  a: CompareCell;
+  b: CompareCell;
+  /** b minus a, when both have a score. */
+  delta: number | null;
+}
+
+/** `GET /compare?a=&b=`: the two ideas and one row for each of the six dimensions. */
 export interface CompareResult {
   a: CompareSide;
   b: CompareSide;
+  dimensions: CompareDimension[];
 }
 
-/** `RunStatus.result` of a validate or what-if run. */
+/** `RunStatus.result` of a validate or what-if run. A what-if stores its verdict as the next version. */
 export interface VerdictResult {
   idea_id: string;
   title: string;
@@ -308,7 +339,10 @@ export interface ChallengeResult extends VerdictResult {
   claims: ChallengedClaim[];
 }
 
-/** One ranked idea in `RunStatus.result.ideas` of a discover run. */
+/**
+ * One ranked idea in `RunStatus.result.ideas` of a discover run. Each entry also carries the full verdict
+ * (`card`) and the evidence it cites (`evidence`), which the idea's own page reads.
+ */
 export interface DiscoverIdea {
   idea_id: string;
   rank: number;

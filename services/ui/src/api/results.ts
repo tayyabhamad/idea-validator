@@ -129,6 +129,19 @@ export function readVerdictResult(result: unknown): VerdictResult | null {
   };
 }
 
+/**
+ * The evidence for one idea in any run result. A validate, what-if or challenge result has it at the
+ * top (`evidence`); a discover result has it on the idea's own entry (`ideas[].evidence`).
+ */
+export function readEvidence(result: unknown, ideaId: string): EvidenceItem[] {
+  if (!isDict(result)) return [];
+  if (Array.isArray(result.evidence)) return normalizeEvidence(result.evidence);
+  const entry = list(result.ideas)
+    .filter(isDict)
+    .find((idea) => idea.idea_id === ideaId);
+  return normalizeEvidence(entry?.evidence);
+}
+
 /** Result of a challenge run: the verdict result plus `{dimension, claims}`. */
 export function readChallengeResult(result: unknown): ChallengeResult | null {
   const base = readVerdictResult(result);

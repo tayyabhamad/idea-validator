@@ -4,11 +4,14 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 
+from fastapi import Request
+from fastapi.responses import JSONResponse
+
 from ivcommon.schemas import DIMENSIONS, ScoreRequest, ScorerName, ScorerResult
 from ivcommon.service import create_app
 
 from . import competition_differentiation, demand_pain, feasibility_learning, risk
-from .base import Run, tracer
+from .base import BudgetRefused, Run, tracer
 from .config import load_prompt, validator_settings
 from .rubrics import load_rubric
 
@@ -32,6 +35,12 @@ async def _ready() -> bool:
 
 
 app = create_app("validators", ready=_ready)
+
+
+@app.exception_handler(BudgetRefused)
+async def _budget_refused(_: Request, exc: BudgetRefused) -> JSONResponse:
+    """Passed on in the tool layer's own words, so the orchestrator can stop the run and ask the user."""
+    return JSONResponse({"detail": "budget_exceeded", "exceeded": exc.exceeded}, status_code=409)
 
 
 @app.post("/score/{scorer}", response_model=ScorerResult)

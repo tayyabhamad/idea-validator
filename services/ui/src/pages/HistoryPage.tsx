@@ -63,7 +63,7 @@ function VersionRows({ idea, versions }: IdeaHistory & { versions: IdeaVersion[]
               <td>{decided && verdict.score !== null ? `${formatNumber(verdict.score)} of 100` : '—'}</td>
               <td>{decided && verdict.confidence !== null ? formatPercent(verdict.confidence) : '—'}</td>
               <td>{formatDate(version.created_at)}</td>
-              <td>{version.note || '—'}</td>
+              <td>{version.change_note || '—'}</td>
             </tr>
           );
         })}

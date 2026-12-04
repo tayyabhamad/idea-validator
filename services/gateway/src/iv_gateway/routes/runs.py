@@ -138,22 +138,13 @@ async def answer(run: OwnedRun, body: AnswerBody) -> RunStatus:
 
 @router.post("/runs/{run_id}/approve", response_model=RunStatus)
 async def approve(run: OwnedRun, body: ApproveBody) -> RunStatus:
-    """Approve or decline the costly step the run is waiting on. The decision is recorded in profile."""
-    run_id = run["run_id"]
-    prompt = (await live_status(run)).approval  # read now: the orchestrator clears it once it has the decision
-    raw = await upstream.orchestrator("POST", f"/runs/{run_id}/approve", body={"approve": body.approve})
-    decision = "approved" if body.approve else "declined"
-    APPROVALS.labels(decision).inc()
-    try:
-        await upstream.profile("POST", "/approvals", body={
-            "run_id": run_id,
-            "action": prompt.action if prompt else "unknown",
-            "decision": decision,
-            "estimate_cost_usd": prompt.estimate_cost_usd if prompt else 0.0,
-        })
-    except ServiceError as exc:
-        # The run has already resumed, so the user's request did succeed. The gap is logged, not hidden.
-        log.error("approval for run %s was forwarded but not recorded: status %s", run_id, exc.status)
+    """Approve or decline the costly step the run is waiting on.
+
+    The orchestrator records the decision in profile when it resumes the run: it holds the prompt the
+    user answered. Recording it here as well would store every decision twice.
+    """
+    raw = await upstream.orchestrator("POST", f"/runs/{run['run_id']}/approve", body={"approve": body.approve})
+    APPROVALS.labels("approved" if body.approve else "declined").inc()
     return _status(raw, run)
 
 

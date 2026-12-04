@@ -488,11 +488,28 @@ class Runtime:
         return Pending(BUDGET_KEY, prompt, more)
 
     async def _settle(self, ctx: RunContext) -> None:
-        """The run reached a waiting state or an end state: tell the user and save."""
+        """The run reached a waiting state or an end state: save it, then tell the user."""
         state = ctx.state
         if state == FAILED:
             ctx.status.error = ctx.status.error or (f"input_blocked: {ctx.blocked}" if ctx.blocked else "run failed")
-            await self.event(ctx, "error", message=ctx.status.error, data={"state": ctx.resume_state})
+        elif state in (DONE, WAITING_APPROVAL):
+            # At the end, and before the user is asked to approve more: the status shows what was spent so far.
+            try:
+                await self.budget(ctx)
+            except (ServiceError, BudgetExceeded) as exc:
+                log.warning("spend not read for %s: %s", ctx.run_id, exc)
+        try:
+            # Saved before anyone is told. A page that hears of a question, an approval prompt or a result
+            # reads it from the run's status straight away, so the status has to carry it by then.
+            if state in WAITING:
+                await self._put_step(ctx, CONTEXT_STEP, state, ctx.snapshot())
+            await self._save(ctx)
+        except Exception:
+            if state == FAILED:  # the failure could not be stored: the user still hears of it
+                await self.event(ctx, "error", message=ctx.status.error or "run failed", data={"state": ctx.resume_state})
+            raise
+        if state == FAILED:
+            await self.event(ctx, "error", message=ctx.status.error or "run failed", data={"state": ctx.resume_state})
         elif state == WAITING_ANSWER:
             for question in ctx.questions:
                 await self.event(ctx, "question", message=question.text, data=question.model_dump(mode="json"))
@@ -504,16 +521,9 @@ class Runtime:
                 pass
             await self.event(ctx, "approval_request", message=prompt.message, data=prompt.model_dump(mode="json"))
         elif state == DONE:
-            try:
-                await self.budget(ctx)
-            except (ServiceError, BudgetExceeded) as exc:
-                log.warning("final spend not read for %s: %s", ctx.run_id, exc)
             async with self.tracer.step(ctx.run_id, AGENT, "decision", tool="result", input={"kind": ctx.kind}) as span:
                 span.set(output=result_summary(ctx.kind, ctx.result), cache_hit=ctx.cache_hit)
             await self.event(ctx, "result", message="run finished", data=ctx.result or {})
-        if state in WAITING:
-            await self._put_step(ctx, CONTEXT_STEP, state, ctx.snapshot())
-        await self._save(ctx)
         await self._trace_status(ctx)
         RUNS.labels(ctx.kind, ctx.status.status).inc()
 

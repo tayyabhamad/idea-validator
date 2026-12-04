@@ -67,6 +67,10 @@ powershell -ExecutionPolicy Bypass -File scripts\overnight.ps1
 | collect | `scripts/collect_data.sh`: the scouts (Hacker News, GitHub, YC), ingestion, then the snapshot `data/kb/cards.jsonl.gz` | k3d cluster in WSL |
 | fine-tune | `jobs/finetune/run_all.ps1`: label drafts (cost-capped), reserve the rows for hand-checking, split, train, merge, GGUF | laptop GPU |
 
+Between the two steps the script stops the cluster (its data is kept), because the cluster and
+the fine-tuning do not fit into 16 GB of memory together. Start it again afterwards with
+`wsl bash scripts/cluster_up.sh`, or pass `-KeepCluster` on a machine with more memory.
+
 It continues where it stopped when started again, and writes `logs/overnight-<time>.log`.
 The model comparison is not part of it: it needs the hand-checked labels first
 ([jobs/finetune/README.md](jobs/finetune/README.md)).

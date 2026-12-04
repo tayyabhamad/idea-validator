@@ -107,7 +107,7 @@ async def test_a_validation_from_start_to_history(
     assert (await api.post("/validate", headers=omar, json={"idea_id": idea_id})).status_code == 404
     assert (await api.get("/ideas", headers=omar)).json() == []
 
-    # The orchestrator stops to ask for approval; the user's decision is recorded in profile.
+    # The orchestrator stops to ask for approval; it records the user's decision in profile when it resumes.
     prompt = {"action": "deep_search", "message": "Search 12 more pages?", "estimate_cost_usd": 0.02, "estimate_pages": 12}
     patched = await as_orchestrator.patch(f"/runs/{run_id}", json={"status": "waiting_approval", "state": "EVIDENCE", "approval": prompt})
     assert patched.status_code == 200
@@ -115,6 +115,8 @@ async def test_a_validation_from_start_to_history(
     assert waiting["status"] == "waiting_approval" and waiting["approval"]["estimate_cost_usd"] == 0.02
     upstream.post(f"{ORCHESTRATOR}/runs/{run_id}/approve").respond(json={"run_id": run_id, "kind": "validate", "status": "running"})
     assert (await api.post(f"/runs/{run_id}/approve", headers=sana, json={"approve": True})).status_code == 200
+    decision = {"run_id": run_id, "action": "deep_search", "decision": "approved", "estimate_cost_usd": 0.02}
+    assert (await as_orchestrator.post("/approvals", json=decision)).status_code == 201
     recorded = (await as_orchestrator.get("/approvals", params={"run_id": run_id})).json()
     assert [(a["action"], a["decision"], a["estimate_cost_usd"]) for a in recorded] == [("deep_search", "approved", 0.02)]
 

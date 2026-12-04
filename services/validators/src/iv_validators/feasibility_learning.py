@@ -18,7 +18,7 @@ from pydantic import Field
 from ivcommon.clients import LLMOutputError, ReplayMiss, ServiceError, llm_json
 from ivcommon.schemas import IdeaInput, Model, ScorerResult, StudentProfile, VerdictFacts
 
-from .base import Run, unique
+from .base import Run, budget_refusal, unique
 from .config import ConfigError, load_prompt, load_yaml
 from .text import clean, keyword_pattern, tokens
 
@@ -135,7 +135,11 @@ async def pick_components(ctx: Run, table: EffortTable) -> tuple[list[str], str]
         names = [name for name in dict.fromkeys(n.strip() for n in picked.components) if name in table.components]
         if names:
             return names[:limit], "model"
-    except (LLMOutputError, ServiceError, ReplayMiss, ValueError):
+    except ServiceError as exc:
+        refused = budget_refusal(exc)
+        if refused is not None:  # out of budget: the run stops and asks, it does not guess from keywords
+            raise refused from exc
+    except (LLMOutputError, ReplayMiss, ValueError):
         pass
     return keyword_components(ctx.idea_text, table, limit), "keywords"
 
