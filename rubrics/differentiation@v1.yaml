@@ -1,0 +1,82 @@
+# Rubric: Differentiation. One file per version. A change to anchors, blend or feature_score is a new file (@v2).
+dimension: differentiation
+version: 1
+scale: 0-5   # higher is better for the student: 5 means a clear gap that existing products leave open
+question: "Does the idea fill a gap that the existing products in the knowledge base do not address?"
+anchors:
+  0: "The same features for the same user as an existing product. Nothing is new."
+  1: "It differs from existing products only on the surface: name, look or price."
+  2: "One minor feature difference that competitors could add easily, with no evidence that users want it."
+  3: "A real difference in segment, workflow or feature, with some evidence that users miss it."
+  4: "It addresses a documented gap: complaints about existing products that none of them resolves."
+  5: "A clear gap that existing products do not address, backed by several complaints, and no product in the evidence covers it."
+# Computed in code by the competition_differentiation scorer (M9), never by a model.
+#   n_unmet_complaints  distinct complaint cards about this problem in the retrieved evidence
+#   n_gaps              gaps of the matching niches (analyst) whose description matches the idea
+#   max_similarity      text similarity (0 to 1) between the idea and the closest product card
+#   n_duplicates        product cards with a very similar name or summary for the same user
+features: [n_unmet_complaints, n_gaps, max_similarity, n_duplicates]
+output_schema:
+  score: "number from 0 to 5"
+  confidence: "number from 0 to 1"
+  evidence_ids: "non-empty list of ids copied from the evidence supplied"
+  reason: "one sentence saying what the cited evidence shows"
+# final score = round to the nearest 0.5 of (model x model judgment + features x feature score)
+blend: {model: 0.6, features: 0.4}
+feature_score:
+  formula: >-
+    5 x sum(weight x value). Each feature is mapped to a value between 0 and 1 by straight lines
+    between the listed [feature, value] points. A feature that could not be computed is left out
+    and the remaining weights are rescaled. Caps then limit the result.
+  terms:
+    - {feature: n_unmet_complaints, weight: 0.30, points: [[0, 0.0], [2, 0.6], [5, 1.0]]}
+    - {feature: n_gaps,             weight: 0.30, points: [[0, 0.0], [1, 0.6], [3, 1.0]]}
+    - {feature: max_similarity,     weight: 0.40, points: [[0.2, 1.0], [0.5, 0.5], [0.85, 0.0]]}
+  caps:
+    - {feature: n_duplicates, above: 0, max_score: 2.0}   # a near-duplicate exists
+examples:
+  - level: 0
+    idea: "A to-do list app where you add tasks and tick them off."
+    evidence:
+      - {evidence_id: "ph_0120#c0", quote: "TickDone: add tasks, tick them off, sync across devices. Free."}
+      - {evidence_id: "gh_1010#c0", quote: "simple-todo: add tasks and mark them done."}
+    features: {n_unmet_complaints: 0, n_gaps: 0, max_similarity: 0.88, n_duplicates: 2}
+    output: {score: 0, confidence: 0.9, evidence_ids: ["ph_0120#c0", "gh_1010#c0"], reason: "Both products already offer the same features to the same user, so nothing is new."}
+  - level: 1
+    idea: "A to-do list app like TickDone but with a dark purple theme and a lower price."
+    evidence:
+      - {evidence_id: "ph_0120#c0", quote: "TickDone: add tasks, tick them off, sync across devices. Free."}
+      - {evidence_id: "ph_0120#c2", quote: "TickDone ships light and dark themes."}
+    features: {n_unmet_complaints: 0, n_gaps: 0, max_similarity: 0.74, n_duplicates: 1}
+    output: {score: 1, confidence: 0.8, evidence_ids: ["ph_0120#c0", "ph_0120#c2"], reason: "The only differences are theme and price, and the existing product is already free with a dark theme."}
+  - level: 2
+    idea: "A pomodoro timer that also plays rain sounds."
+    evidence:
+      - {evidence_id: "ph_2044#c0", quote: "FocusTick: pomodoro timer with statistics and website blocking."}
+      - {evidence_id: "gh_3090#c1", quote: "pomo-cli: pomodoro timer with a plugin hook for sounds."}
+    features: {n_unmet_complaints: 0, n_gaps: 0, max_similarity: 0.61, n_duplicates: 0}
+    output: {score: 2, confidence: 0.7, evidence_ids: ["ph_2044#c0", "gh_3090#c1"], reason: "Rain sounds are a small addition that one competitor already supports through plugins, and no user asks for it."}
+  - level: 3
+    idea: "A pomodoro timer for pair study that syncs both timers and shows when the partner is on a break."
+    evidence:
+      - {evidence_id: "ph_2044#c0", quote: "FocusTick: pomodoro timer with statistics and website blocking."}
+      - {evidence_id: "hn_4471#c1", quote: "I study with a friend on a call and we never manage to take breaks at the same time."}
+    features: {n_unmet_complaints: 1, n_gaps: 0, max_similarity: 0.52, n_duplicates: 0}
+    output: {score: 3, confidence: 0.7, evidence_ids: ["ph_2044#c0", "hn_4471#c1"], reason: "The existing timer is single-user and one user describes missing synced breaks, which is a real but thinly evidenced difference."}
+  - level: 4
+    idea: "A citation manager that keeps page numbers and quotes attached to each reference, for humanities students."
+    evidence:
+      - {evidence_id: "hn_5530#c0", quote: "RefShelf loses my page numbers whenever I change citation style. I keep them in a spreadsheet."}
+      - {evidence_id: "gh_6677#c3", quote: "Open since 2023: store quotes with page numbers per reference. 85 thumbs up, no fix."}
+      - {evidence_id: "ph_7102#c0", quote: "RefShelf: collect references and export in 9,000 styles."}
+    features: {n_unmet_complaints: 2, n_gaps: 1, max_similarity: 0.47, n_duplicates: 0}
+    output: {score: 4, confidence: 0.8, evidence_ids: ["hn_5530#c0", "gh_6677#c3", "ph_7102#c0"], reason: "Two complaints describe a gap in the leading product that has stayed open for years, and the idea addresses exactly that."}
+  - level: 5
+    idea: "A grading assistant that explains each rubric deduction to the student in the teaching assistant's own words."
+    evidence:
+      - {evidence_id: "hn_8120#c0", quote: "Autograders give a number. Students email me asking why, for every single assignment."}
+      - {evidence_id: "hn_8155#c2", quote: "I paste the same three explanations into feedback forty times a week."}
+      - {evidence_id: "gh_9310#c1", quote: "Request: per-deduction explanations. Maintainers said it is out of scope."}
+      - {evidence_id: "ph_6040#c0", quote: "GradeFlow runs unit tests on submissions and reports a score."}
+    features: {n_unmet_complaints: 3, n_gaps: 2, max_similarity: 0.29, n_duplicates: 0}
+    output: {score: 5, confidence: 0.8, evidence_ids: ["hn_8120#c0", "hn_8155#c2", "gh_9310#c1", "ph_6040#c0"], reason: "Three complaints describe the missing explanations, one product declared it out of scope, and nothing in the evidence covers it."}

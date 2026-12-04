@@ -1,0 +1,69 @@
+# Settings of the validation agents (M9). Mounted from a ConfigMap at /config/validators.yaml.
+# Changing a value here changes scores: bump the version and re-run the evaluation.
+validators_version: v1
+
+retrieval:
+  top_k: 8               # results asked from kb for one query
+  max_query_chars: 600
+  min_rank_score: null   # drop kb results below this rank_score (kb's raw cross-encoder score); null keeps all
+  timeout_s: 20
+
+evidence:
+  per_score: 8           # evidence items sent to the scoring model (M10) for one dimension
+
+scorer:
+  timeout_s: 80          # below the orchestrator's agent timeout (config/budgets.yaml)
+
+# Confidence starts from the model's and is multiplied by a factor when evidence is thin:
+# factor = min(1, max(min_factor, distinct cards / full_cards)).
+confidence:
+  full_cards: 4
+  min_factor: 0.5
+
+demand:
+  # The matched niche's trend label as a number (rubric feature trend_score).
+  trend_scores: {rising: 1.0, flat: 0.5, saturated: 0.3}
+
+analyst:
+  top_k: 3               # niches asked from /niches/match
+  gaps_limit: 10
+  gap_match_min: 0.15    # idea-to-gap text similarity from which a gap counts as matching
+  timeout_s: 15
+
+competition:
+  similar_min: 0.2       # idea-to-card text similarity from which a product counts as a competitor
+  complaint_min: 0.1     # the same for a complaint to count as an unmet complaint
+  strong_min: 0.6        # competitor strength from which it counts as strong
+  unknown_strength: 0.3  # used when the card gives no stage, funding or popularity
+  card_lookups: 6        # product cards read in full (stage, funding, signals, customer)
+  # Strength of a competitor is the highest of three values between 0 and 1:
+  #   stage      from the table below
+  #   funding    0 at 10 thousand USD, 1 at 10 million USD, straight line on a log scale
+  #   popularity 0 at 10, 1 at 10 thousand (stars, points, votes ...), straight line on a log scale
+  stage_strength:          # stage names as kb writes them (lower case, underscores)
+    idea: 0.1
+    prototype: 0.2
+    beta: 0.3
+    open_source: 0.3       # popularity (stars) decides how strong an open-source project is
+    launched: 0.5
+    active: 0.5
+    seed: 0.5
+    funded: 0.7
+    series_a: 0.7
+    growth: 0.8
+    series_b: 0.85
+    acquired: 0.9
+    public: 1.0
+    inactive: 0.1
+    archived: 0.05
+    dead: 0.0
+  popularity_signals: [stars, points, score, votes, upvotes, comments, num_comments, forks, watchers]
+  # A near-duplicate is a product for the same user with a very similar name or summary.
+  duplicate:
+    name_ratio: 0.85           # character similarity of the two names (0 to 1)
+    summary_similarity: 0.55   # text similarity of the idea and the card's summary (0 to 1)
+
+effort:
+  tier: bulk             # hosted-model tier for the one call that picks components
+  max_tokens: 200
+  max_components: 8

@@ -1,0 +1,81 @@
+# Rubric: Competition. One file per version. A change to anchors, blend or feature_score is a new file (@v2).
+dimension: competition
+version: 1
+scale: 0-5   # higher is better for the student: 5 means few or weak direct competitors
+question: "How few and how weak are the direct competitors found in the knowledge base?"
+anchors:
+  0: "A dominant, well-funded or widely adopted product already does exactly this for the same user."
+  1: "Several strong direct competitors (funded or widely adopted) serve the same user."
+  2: "Several direct competitors, at least one of them strong."
+  3: "A few direct competitors and none dominates, or the strong products are only adjacent."
+  4: "One or two weak direct competitors: small, stale or poorly reviewed."
+  5: "No direct competitor in the evidence. The products found are only loosely related."
+# Computed in code by the competition_differentiation scorer (M9), never by a model.
+#   n_competitors         distinct product cards similar to the idea
+#   n_strong_competitors  those whose stage, funding or popularity marks them as strong
+#   max_similarity        text similarity (0 to 1) between the idea and the closest product card
+#   n_duplicates          product cards with a very similar name or summary for the same user
+features: [n_competitors, n_strong_competitors, max_similarity, n_duplicates]
+output_schema:
+  score: "number from 0 to 5"
+  confidence: "number from 0 to 1"
+  evidence_ids: "non-empty list of ids copied from the evidence supplied"
+  reason: "one sentence saying what the cited evidence shows"
+# final score = round to the nearest 0.5 of (model x model judgment + features x feature score)
+blend: {model: 0.6, features: 0.4}
+feature_score:
+  formula: >-
+    5 x sum(weight x value). Each feature is mapped to a value between 0 and 1 by straight lines
+    between the listed [feature, value] points. A feature that could not be computed is left out
+    and the remaining weights are rescaled. Caps then limit the result.
+  terms:
+    - {feature: n_competitors,        weight: 0.40, points: [[0, 1.0], [2, 0.7], [5, 0.3], [8, 0.0]]}
+    - {feature: n_strong_competitors, weight: 0.35, points: [[0, 1.0], [1, 0.5], [3, 0.0]]}
+    - {feature: max_similarity,       weight: 0.25, points: [[0.2, 1.0], [0.5, 0.5], [0.8, 0.0]]}
+  caps:
+    - {feature: n_duplicates, above: 0, max_score: 1.5}   # a near-duplicate exists
+examples:
+  - level: 0
+    idea: "A workspace app with pages, databases and sharing for student teams."
+    evidence:
+      - {evidence_id: "yc_0031#c0", quote: "PageNest: one workspace for notes, databases and wikis. Raised a 40M USD series B, 2M users."}
+      - {evidence_id: "ph_2210#c0", quote: "PageNest for Students launched free team workspaces with pages and databases."}
+    features: {n_competitors: 6, n_strong_competitors: 3, max_similarity: 0.82, n_duplicates: 1}
+    output: {score: 0, confidence: 0.9, evidence_ids: ["yc_0031#c0", "ph_2210#c0"], reason: "A well-funded product with millions of users already offers the same workspace to the same students."}
+  - level: 1
+    idea: "A flashcard app with spaced repetition for medical students."
+    evidence:
+      - {evidence_id: "ph_1450#c0", quote: "CardLoop: spaced repetition decks for med school, 300k monthly users."}
+      - {evidence_id: "yc_0877#c1", quote: "MemoMed raised 12M USD for spaced-repetition question banks for medical exams."}
+      - {evidence_id: "gh_5102#c0", quote: "open-srs: 18k stars, spaced repetition engine with shared medical decks."}
+    features: {n_competitors: 5, n_strong_competitors: 3, max_similarity: 0.66, n_duplicates: 0}
+    output: {score: 1, confidence: 0.8, evidence_ids: ["ph_1450#c0", "yc_0877#c1", "gh_5102#c0"], reason: "Three strong products, funded or widely used, already serve medical students with spaced repetition."}
+  - level: 2
+    idea: "A habit tracker that awards streaks for daily study sessions."
+    evidence:
+      - {evidence_id: "ph_3391#c0", quote: "StreakBoard: habit tracker with streaks, 150k downloads."}
+      - {evidence_id: "gh_6120#c0", quote: "habitgrid: small open-source habit tracker, 400 stars."}
+      - {evidence_id: "ph_3402#c1", quote: "StudyDays: a weekend project that tracks study streaks."}
+    features: {n_competitors: 4, n_strong_competitors: 1, max_similarity: 0.58, n_duplicates: 0}
+    output: {score: 2, confidence: 0.7, evidence_ids: ["ph_3391#c0", "gh_6120#c0", "ph_3402#c1"], reason: "Several direct competitors exist and one of them is widely downloaded."}
+  - level: 3
+    idea: "A lab-report formatter that checks a physics report against the department template."
+    evidence:
+      - {evidence_id: "gh_7001#c0", quote: "report-lint: checks LaTeX reports against a style file. 120 stars, last commit 2025."}
+      - {evidence_id: "ph_4100#c0", quote: "DocuCheck formats business documents against brand templates for enterprises."}
+    features: {n_competitors: 2, n_strong_competitors: 0, max_similarity: 0.44, n_duplicates: 0}
+    output: {score: 3, confidence: 0.7, evidence_ids: ["gh_7001#c0", "ph_4100#c0"], reason: "One small direct tool and one strong but adjacent enterprise product, with none dominating this use."}
+  - level: 4
+    idea: "A carpool matcher for students commuting to one campus."
+    evidence:
+      - {evidence_id: "gh_8230#c0", quote: "campus-rides: hackathon project for campus carpools, 12 stars, archived."}
+      - {evidence_id: "hn_2290#c1", quote: "We tried a carpool spreadsheet at our university. It died after one term."}
+    features: {n_competitors: 1, n_strong_competitors: 0, max_similarity: 0.37, n_duplicates: 0}
+    output: {score: 4, confidence: 0.7, evidence_ids: ["gh_8230#c0"], reason: "The only direct competitor is an archived hackathon project with almost no adoption."}
+  - level: 5
+    idea: "A tool that checks whether a thesis bibliography follows a specific university's citation rules."
+    evidence:
+      - {evidence_id: "ph_5512#c0", quote: "CiteFast generates citations in APA and MLA from a link."}
+      - {evidence_id: "gh_9044#c2", quote: "bibtool sorts and deduplicates BibTeX entries."}
+    features: {n_competitors: 0, n_strong_competitors: 0, max_similarity: 0.18, n_duplicates: 0}
+    output: {score: 5, confidence: 0.6, evidence_ids: ["ph_5512#c0", "gh_9044#c2"], reason: "The products found generate or tidy citations and none checks a university's own rules, so there is no direct competitor."}

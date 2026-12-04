@@ -1,0 +1,78 @@
+# Rubric: Learning and portfolio value. One file per version. A change to anchors, blend or feature_score is a new file (@v2).
+dimension: learning
+version: 1
+scale: 0-5   # higher is better for the student: 5 means it teaches wanted skills and shows well on a CV
+question: "Does building this teach skills the student wants, and does the result show well on a CV?"
+anchors:
+  0: "It teaches nothing new and adds nothing to a CV: a tutorial clone built with skills the student already has."
+  1: "Little is new: one small skill that the student did not ask for, and weak CV value."
+  2: "Some new skills, but not the ones the student wants, or the wanted skills are only touched."
+  3: "One or two skills the student wants are practised. An ordinary CV project."
+  4: "Several wanted skills are central to the build and the result is a recognisable portfolio piece."
+  5: "The core of the build is the skills the student wants, those skills are in demand, and the result demonstrates well (deployed, measurable)."
+# Computed in code by the feasibility_learning scorer (M9) from config/effort.yaml, never by a model.
+#   n_new_skills      needed skills the student does not have yet
+#   interest_overlap  share of the student's interests that the idea or its components touch (0 to 1)
+#   cv_value          mean CV weight of the two most valuable components (0 to 1)
+features: [n_new_skills, interest_overlap, cv_value]
+output_schema:
+  score: "number from 0 to 5"
+  confidence: "number from 0 to 1"
+  evidence_ids: "non-empty list of ids copied from the evidence supplied"
+  reason: "one sentence saying what the cited evidence shows"
+# final score = round to the nearest 0.5 of (model x model judgment + features x feature score)
+blend: {model: 0.5, features: 0.5}
+feature_score:
+  formula: >-
+    5 x sum(weight x value). Each feature is mapped to a value between 0 and 1 by straight lines
+    between the listed [feature, value] points. A feature that could not be computed is left out
+    and the remaining weights are rescaled. Caps then limit the result.
+  terms:
+    - {feature: n_new_skills,     weight: 0.30, points: [[0, 0.1], [1, 0.6], [2, 0.9], [3, 1.0]]}
+    - {feature: interest_overlap, weight: 0.35, points: [[0, 0.0], [1, 1.0]]}
+    - {feature: cv_value,         weight: 0.35, points: [[0, 0.0], [1, 1.0]]}
+  caps: []
+examples:
+  - level: 0
+    idea: "Follow a tutorial to rebuild a static personal homepage in plain HTML."
+    evidence:
+      - {evidence_id: "gh_1100#c0", quote: "my-homepage: the result of the standard beginner tutorial. Thousands of identical repositories exist."}
+    features: {n_new_skills: 0, interest_overlap: 0.0, cv_value: 0.1}
+    profile: {skills: [html, css, javascript], interests: [machine learning], goal: portfolio}
+    output: {score: 0, confidence: 0.8, evidence_ids: ["gh_1100#c0"], reason: "It repeats a beginner tutorial with skills the student already has and matches thousands of identical repositories."}
+  - level: 1
+    idea: "A script that renames photo files by date."
+    evidence:
+      - {evidence_id: "gh_2050#c0", quote: "photo-rename: 40 lines of Python using the standard library."}
+    features: {n_new_skills: 1, interest_overlap: 0.0, cv_value: 0.15}
+    profile: {skills: [python], interests: [web development, databases], goal: portfolio}
+    output: {score: 1, confidence: 0.7, evidence_ids: ["gh_2050#c0"], reason: "A comparable script is forty lines of standard-library code, outside the student's interests and hardly visible on a CV."}
+  - level: 2
+    idea: "A browser extension that hides spoilers on a forum."
+    evidence:
+      - {evidence_id: "gh_3120#c1", quote: "spoiler-hide: a content script with a keyword list. Good first extension project."}
+    features: {n_new_skills: 2, interest_overlap: 0.0, cv_value: 0.3}
+    profile: {skills: [python, sql], interests: [data engineering, machine learning], goal: portfolio}
+    output: {score: 2, confidence: 0.7, evidence_ids: ["gh_3120#c1"], reason: "It teaches extension basics, which are new but not what the student wants to learn."}
+  - level: 3
+    idea: "A REST service with a database that tracks club membership fees."
+    evidence:
+      - {evidence_id: "gh_4230#c0", quote: "club-fees: a typical CRUD backend with authentication and a relational schema."}
+    features: {n_new_skills: 1, interest_overlap: 0.5, cv_value: 0.4}
+    profile: {skills: [python], interests: [backend, cloud], goal: portfolio}
+    output: {score: 3, confidence: 0.7, evidence_ids: ["gh_4230#c0"], reason: "It practises backend work the student wants, in the shape of an ordinary CRUD project."}
+  - level: 4
+    idea: "A retrieval pipeline that answers questions over course notes, with an evaluation of answer quality."
+    evidence:
+      - {evidence_id: "gh_5340#c0", quote: "notes-qa: embeddings, a vector index and an evaluation set. Hiring managers asked about it in interviews."}
+    features: {n_new_skills: 2, interest_overlap: 0.67, cv_value: 0.8}
+    profile: {skills: [python, sql], interests: [nlp, retrieval, backend], goal: portfolio}
+    output: {score: 4, confidence: 0.8, evidence_ids: ["gh_5340#c0"], reason: "Retrieval and evaluation are central to the build and match the student's interests, and a similar project drew interview attention."}
+  - level: 5
+    idea: "Fine-tune a small language model to grade rubric answers, serve it on Kubernetes and report accuracy against a hosted model."
+    evidence:
+      - {evidence_id: "hn_6410#c0", quote: "The projects that got our interns hired had a fine-tuned model, a deployment and a measured comparison."}
+      - {evidence_id: "gh_6455#c1", quote: "grader-lora: LoRA fine-tune, GGUF export, Helm chart and a results table."}
+    features: {n_new_skills: 3, interest_overlap: 1.0, cv_value: 0.95}
+    profile: {skills: [python], interests: [fine-tuning, mlops, kubernetes], goal: portfolio}
+    output: {score: 5, confidence: 0.9, evidence_ids: ["hn_6410#c0", "gh_6455#c1"], reason: "The build centres on fine-tuning, deployment and measurement, exactly the skills the student wants and the kind of project that got interns hired."}
