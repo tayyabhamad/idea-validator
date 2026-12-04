@@ -1,6 +1,6 @@
 // Development only: an in-memory stand-in for the gateway, mounted on /api by the Vite dev
-// server when API_PROXY_TARGET is not set. It follows docs/architecture.md section 4 and the
-// shapes in src/api/types.ts, so the whole interface can be used before the gateway exists.
+// server when API_PROXY_TARGET is not set. It answers with the shapes the real gateway returns
+// (docs/architecture.md section 4, src/api/types.ts), so the interface can be used without it.
 // It is never part of the build.
 
 import { randomUUID } from 'node:crypto';
@@ -44,6 +44,7 @@ interface Run {
 const token = `mock-${randomUUID()}`;
 const runs = new Map<string, Run>();
 const ideas = new Map<string, IdeaSummary>(fx.ideas.map((idea) => [idea.id, { ...idea }]));
+const texts = new Map<string, string>(Object.entries(fx.ideaTexts));
 const versions = new Map<string, IdeaVersion[]>(Object.entries(fx.versions).map(([id, list]) => [id, [...list]]));
 let profile: StudentProfile = { ...fx.profile };
 let counter = 100;
@@ -170,7 +171,7 @@ function scoring(): Step[] {
   ];
 }
 
-function storeVerdict(ideaId: string, verdict: Verdict, note: string): void {
+function storeVerdict(ideaId: string, verdict: Verdict, change_note: string): void {
   const idea = ideas.get(ideaId);
   if (!idea) return;
   const list = versions.get(ideaId) ?? [];
@@ -178,14 +179,25 @@ function storeVerdict(ideaId: string, verdict: Verdict, note: string): void {
     idea_id: ideaId,
     version: verdict.version,
     title: idea.title,
-    text: idea.text,
-    note,
+    text: texts.get(ideaId) ?? '',
+    change_note,
     created_at: new Date().toISOString(),
     verdict,
-    evidence: fx.evidence,
   };
   versions.set(ideaId, [...list.filter((item) => item.version !== verdict.version), entry]);
   idea.latest_version = Math.max(idea.latest_version, verdict.version);
+  idea.latest_verdict = fx.latestVerdict(verdict);
+}
+
+/** A run that finished before this server started: the stored verdict and the evidence it cites. */
+function storedRun(runId: string): RunStatus | null {
+  for (const list of versions.values()) {
+    const hit = list.find((item) => item.verdict?.run_id === runId);
+    if (!hit?.verdict) continue;
+    const result = { idea_id: hit.idea_id, title: hit.title, version: hit.version, verdict: hit.verdict, evidence: fx.evidence };
+    return fx.runStatus({ run_id: runId, status: 'done', state: 'DONE', result });
+  }
+  return null;
 }
 
 function validateSteps(ideaId: string): Step[] {
@@ -279,6 +291,9 @@ function followUpSteps(kind: 'whatif' | 'challenge', ideaId: string, optionIndex
   const version = latest?.version ?? 1;
   if (kind === 'whatif') {
     return [
+      state('APPLY_CHANGE'),
+      state('INTAKE'),
+      state('EVIDENCE'),
       state('SCORE'),
       agentStart('competition_differentiation'),
       toolCall('competition_differentiation', 'kb.search', 80, true),
@@ -286,7 +301,8 @@ function followUpSteps(kind: 'whatif' | 'challenge', ideaId: string, optionIndex
       agentEnd('competition_differentiation'),
       spend(1270, 0, 0.002),
       state('VERDICT'),
-      toolCall('orchestrator', 'verdict.whatif', 5),
+      toolCall('orchestrator', 'verdict', 5),
+      state('CHALLENGE'),
       state('CARD'),
       ...finish((run) => {
         const next = applyOption(latest?.verdict, optionIndex);
@@ -297,14 +313,15 @@ function followUpSteps(kind: 'whatif' | 'challenge', ideaId: string, optionIndex
     ];
   }
   return [
+    state('LOAD_VERDICT'),
     state('CHALLENGE'),
     agentStart('skeptic'),
     llmCall('skeptic', 1500, 260, 0.003),
     agentEnd('skeptic'),
     toolCall('critic', 'critic.check', 320),
     spend(1760, 0, 0.003),
-    state('VERDICT'),
     toolCall('orchestrator', 'verdict', 6),
+    state('CARD'),
     ...finish((run) => {
       const verdict: Verdict = { ...fx.challenged, idea_id: ideaId, version, run_id: run.status.run_id };
       storeVerdict(ideaId, verdict, 'Recomputed after a challenge');
@@ -413,7 +430,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         return send(res, 422, { detail: [{ loc: ['body', 'text'], msg: 'text must be 20 to 2000 characters' }] });
       }
       ideaId = nextId('idea');
-      ideas.set(ideaId, { id: ideaId, title: body.title, text: body.text, source: 'own', created_at: new Date().toISOString(), latest_version: 1 });
+      ideas.set(ideaId, { id: ideaId, title: body.title, source: 'own', created_at: new Date().toISOString(), latest_version: 1, latest_verdict: null });
+      texts.set(ideaId, body.text);
     } else if (!ideas.has(ideaId)) {
       return send(res, 404, { detail: 'idea not found' });
     }
@@ -421,13 +439,14 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
   if (route === 'GET /ideas') return send(res, 200, [...ideas.values()]);
   if (route === 'GET /compare') {
-    const sides = ['a', 'b'].map((key) => {
-      const id = url.searchParams.get(key) ?? '';
-      const latest = (versions.get(id) ?? []).filter((item) => item.verdict).at(-1);
-      return latest?.verdict ? { idea_id: id, title: latest.title, version: latest.version, verdict: latest.verdict } : null;
+    // Like the gateway: the latest verdict of each idea, and null fields for an idea without one.
+    const [a, b] = ['a', 'b'].map((key) => {
+      const idea = ideas.get(url.searchParams.get(key) ?? '');
+      const latest = idea ? (versions.get(idea.id) ?? []).filter((item) => item.verdict).at(-1) : undefined;
+      return idea ? { idea, verdict: latest?.verdict ?? null } : null;
     });
-    if (!sides[0] || !sides[1]) return send(res, 404, { detail: 'both ideas need a verdict to be compared' });
-    return send(res, 200, { a: sides[0], b: sides[1] });
+    if (!a || !b) return send(res, 404, { detail: 'idea not found' });
+    return send(res, 200, fx.comparison(a.idea, a.verdict, b.idea, b.verdict));
   }
 
   const [scope, id, action] = parts;
@@ -441,7 +460,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
   if (scope === 'runs' && id) {
     const run = runs.get(id);
-    if (!run) return send(res, 404, { detail: 'run not found' });
+    if (!run) {
+      const stored = method === 'GET' && !action ? storedRun(id) : null;
+      return stored ? send(res, 200, stored) : send(res, 404, { detail: 'run not found' });
+    }
     if (method === 'GET' && !action) return send(res, 200, run.status);
     if (method === 'GET' && action === 'events') return streamEvents(req, res, run);
     if (method === 'GET' && action === 'trace') return send(res, 200, traceOf(run));

@@ -252,10 +252,38 @@ jobs:
       - name: Checks on the rendered manifests
         run: python scripts/validate_manifests.py --rendered rendered/local.yaml
 
+  # Every service's app wired together in one process, with real HTTP calls between them. The data
+  # stores are in memory and the hosted model is faked at the tool layer's edge, so it needs no
+  # cluster and no key. Scenarios: validate, thin-evidence approval, clarifying questions, what-if,
+  # challenge, discover, budget pause, prompt injection, verdict cache.
+  e2e:
+    name: e2e (all services wired together)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0      # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Install dev tools and every service's dependencies
+        run: |
+          args="-r requirements-dev.txt"
+          for file in services/*/requirements.txt; do
+            if [ -f "$file" ]; then args="$args -r $file"; fi
+          done
+          # shellcheck disable=SC2086
+          python -m pip install $args
+      - name: pytest tests/e2e
+        run: python -m pytest tests/e2e -rs
+
   # The single required status check. A failed, cancelled or skipped job fails it.
   ci-ok:
     if: always()
-    needs: [plan, lint, unit, ui, retrieval-gate, images, k8s-validate]
+    needs: [plan, lint, unit, ui, e2e, retrieval-gate, images, k8s-validate]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

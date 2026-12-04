@@ -2,7 +2,9 @@
 # Over budget means stop and ask the user (U4), never spend silently.
 budgets_version: b1
 runs:
-  validate:  {tokens: 80000,  pages: 25, steps: 120, cost_usd: 0.05}
+  # validate.pages is below deep_search.pages on purpose: a plain validation fetches no page, so a deep
+  # search never fits and the user is always asked first (U4). Approving adds deep_search.extend.
+  validate:  {tokens: 80000,  pages: 10, steps: 120, cost_usd: 0.05}
   discover:  {tokens: 400000, pages: 40, steps: 600, cost_usd: 0.30}
   challenge: {tokens: 40000,  pages: 5,  steps: 60,  cost_usd: 0.03}
   whatif:    {tokens: 80000,  pages: 10, steps: 120, cost_usd: 0.05}

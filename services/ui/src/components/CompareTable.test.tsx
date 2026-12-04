@@ -1,10 +1,12 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { compareResult, insufficient } from '../mocks/fixtures';
+import type { IdeaSummary } from '../api';
+import { compareResult, comparison, ideas, insufficient, stableGoV2 } from '../mocks/fixtures';
 import { CompareTable } from './CompareTable';
 
 const DIMENSIONS = ['Demand and pain', 'Competition', 'Differentiation', 'Feasibility', 'Risk', 'Learning and portfolio value'];
+const [ideaOne, ideaTwo] = ideas as [IdeaSummary, IdeaSummary];
 
 function row(name: string): HTMLElement {
   return screen.getByRole('row', { name: new RegExp(`^${name}`) });
@@ -37,18 +39,31 @@ describe('CompareTable', () => {
     const [first, second] = within(row('Verdict')).getAllByRole('cell');
     expect(first).toHaveTextContent(/GO.*STABLE/);
     expect(second).toHaveTextContent('NO-GO');
+    // A gate decided the second verdict: no sensitivity check ran, so it has no stability to show.
+    expect(second).not.toHaveTextContent('STABLE');
     const [scoreA, scoreB] = within(row('Overall score')).getAllByRole('cell');
     expect(scoreA).toHaveTextContent('73.5 of 100');
     expect(scoreB).toHaveTextContent('No score');
   });
 
   it('shows no scores for an idea with insufficient evidence', () => {
-    render(<CompareTable result={{ ...compareResult, b: { ...compareResult.b, verdict: insufficient } }} />);
+    // The gateway still sends the scores it has; the table must not present them.
+    const result = comparison(ideaOne, stableGoV2, ideaTwo, insufficient);
+    expect(result.dimensions.find((item) => item.dimension === 'demand_pain')?.b.score).toBe(3.5);
+    render(<CompareTable result={result} />);
     for (const name of DIMENSIONS) {
       const [first, second] = within(row(name)).getAllByRole('cell');
       expect(first).toHaveTextContent('of 5');
       expect(second).toHaveTextContent('No score');
       expect(first).not.toHaveTextContent('higher');
     }
+    expect(within(row('Overall score')).getAllByRole('cell')[1]).toHaveTextContent('No score');
+  });
+
+  it('shows an idea that has no verdict yet', () => {
+    render(<CompareTable result={comparison(ideaOne, stableGoV2, ideaTwo, null)} />);
+    expect(screen.getByRole('columnheader', { name: /Lab equipment booking/ })).toHaveTextContent('(no verdict yet)');
+    expect(within(row('Verdict')).getAllByRole('cell')[1]).toHaveTextContent('No verdict yet');
+    for (const name of DIMENSIONS) expect(within(row(name)).getAllByRole('cell')[1]).toHaveTextContent('No score');
   });
 });

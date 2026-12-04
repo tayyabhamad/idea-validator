@@ -90,6 +90,15 @@ def test_score_endpoint_returns_the_model_judgment(
     }
 
 
+def test_score_endpoint_passes_a_budget_refusal_on_as_409(backend: Any, evidence: list[EvidenceItem]) -> None:
+    backend("hosted")
+    refusal = {"detail": "budget_exceeded", "exceeded": ["cost_usd", "tokens"]}
+    with respx.mock:
+        respx.post("http://tools:8000/llm").mock(return_value=httpx.Response(409, json=refusal))
+        response = client.post("/score", json=body(evidence))
+    assert response.status_code == 409 and response.json() == refusal
+
+
 def test_unknown_dimension_is_rejected(evidence: list[EvidenceItem]) -> None:
     assert client.post("/score", json={**body(evidence), "dimension": "vibes"}).status_code == 422
 

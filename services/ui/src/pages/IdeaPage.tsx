@@ -71,7 +71,7 @@ export function IdeaPage() {
                   Version {version.version}
                 </Link>{' '}
                 {version.verdict ? <VerdictBadge verdict={version.verdict.verdict} /> : <span className="muted">no verdict</span>}
-                {version.note && <span className="muted"> {version.note}</span>}
+                {version.change_note && <span className="muted"> {version.change_note}</span>}
               </li>
             ))}
           </ul>

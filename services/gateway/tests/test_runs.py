@@ -229,14 +229,10 @@ async def test_answers_are_forwarded_to_the_orchestrator(api: httpx.AsyncClient,
 
 
 @pytest.mark.parametrize(("approve", "decision"), [(True, "approved"), (False, "declined")])
-async def test_approval_is_forwarded_and_the_decision_is_recorded_in_profile(
+async def test_approval_is_forwarded_and_left_for_the_orchestrator_to_record(
     api: httpx.AsyncClient, upstream: respx.MockRouter, auth: dict[str, str], approve: bool, decision: str
 ) -> None:
-    prompt = {"action": "deep_search", "message": "Search 12 more pages?", "estimate_cost_usd": 0.02, "estimate_pages": 12}
     upstream.get(f"{PROFILE}/runs/run_1").respond(json={**RUN, "status": "running"})
-    upstream.get(f"{ORCHESTRATOR}/runs/run_1").respond(json={
-        "run_id": "run_1", "kind": "validate", "status": "waiting_approval", "state": "EVIDENCE", "approval": prompt,
-    })
     forward = upstream.post(f"{ORCHESTRATOR}/runs/run_1/approve").respond(json={"run_id": "run_1", "kind": "validate", "status": "running"})
     record = upstream.post(f"{PROFILE}/approvals").respond(201, json={})
     before = approvals(decision)
@@ -245,12 +241,12 @@ async def test_approval_is_forwarded_and_the_decision_is_recorded_in_profile(
 
     assert response.status_code == 200 and response.json()["status"] == "running"
     assert sent(forward) == {"approve": approve}
-    assert sent(record) == {"run_id": "run_1", "action": "deep_search", "decision": decision, "estimate_cost_usd": 0.02}
+    assert record.call_count == 0  # the orchestrator stores the decision when it resumes; twice would be one too many
     assert approvals(decision) - before == 1
     assert (await api.post("/runs/run_1/approve", headers=auth, json={"approve": "perhaps"})).status_code == 422
 
 
-async def test_a_decision_the_orchestrator_refuses_is_not_recorded(
+async def test_a_decision_the_orchestrator_refuses_is_passed_back(
     api: httpx.AsyncClient, upstream: respx.MockRouter, auth: dict[str, str]
 ) -> None:
     upstream.get(f"{PROFILE}/runs/run_1").respond(json=RUN)

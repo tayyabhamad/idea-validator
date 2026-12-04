@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from fastapi import Request
+from fastapi.responses import JSONResponse
+
 from ivcommon.clients import get
 from ivcommon.schemas import DimensionScore, RubricScoreRequest
 from ivcommon.service import create_app
@@ -9,7 +12,7 @@ from ivcommon.settings import settings
 from ivcommon.trace import Tracer
 
 from .config import ScorerConfig, load_config
-from .engine import score
+from .engine import BudgetRefused, score
 from .prompting import load_template
 from .rubrics import load_all
 
@@ -36,6 +39,12 @@ async def _ready() -> bool:
 
 
 app = create_app("scorer", ready=_ready)
+
+
+@app.exception_handler(BudgetRefused)
+async def _budget_refused(_: Request, exc: BudgetRefused) -> JSONResponse:
+    """Passed on in the tool layer's own words, so the orchestrator can stop the run and ask the user."""
+    return JSONResponse({"detail": "budget_exceeded", "exceeded": exc.exceeded}, status_code=409)
 
 
 @app.post("/score", response_model=DimensionScore)

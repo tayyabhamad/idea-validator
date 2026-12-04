@@ -13,8 +13,10 @@ import {
   event,
   evidence,
   ideas,
+  insufficient,
   profile,
   runStatus,
+  stableGoV2,
   trace,
   versions,
 } from '../mocks/fixtures';
@@ -213,23 +215,54 @@ describe('history page', () => {
 });
 
 describe('idea page', () => {
-  it('shows the latest version of an idea with its evidence', async () => {
-    renderApp('/ideas/idea-1', (call) => (call.path === '/ideas/idea-1/versions' ? json(versions['idea-1']) : undefined));
+  it('shows the latest version of an idea, with the evidence from the run that produced its verdict', async () => {
+    const calls = renderApp('/ideas/idea-1', (call) => {
+      if (call.path === '/ideas/idea-1/versions') return json(versions['idea-1']);
+      // The verdict of version 2 came from a what-if run: its result carries the evidence.
+      if (call.path === '/runs/run-whatif-1') {
+        return json(runStatus({ run_id: 'run-whatif-1', kind: 'whatif', status: 'done', result: { idea_id: 'idea-1', version: 2, verdict: stableGoV2, evidence } }));
+      }
+      return undefined;
+    });
     expect(await screen.findByText(/Verdict card · Version 2/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Version 2' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Version 2' }).closest('li')).toHaveTextContent('What-if applied: competition 2 to 3');
     expect(screen.getByRole('link', { name: 'hn-4411#c0' })).toBeInTheDocument();
+    expect(calls.map((call) => call.path)).toContain('/runs/run-whatif-1');
   });
 
-  it('falls back to the run result for evidence when the version carries none', async () => {
-    const bare = (versions['idea-1'] ?? []).map((item) => ({ ...item, evidence: undefined }));
+  it('reads the evidence of an earlier version from its own run', async () => {
     const calls = renderApp('/ideas/idea-1?version=1', (call) => {
-      if (call.path === '/ideas/idea-1/versions') return json(bare);
+      if (call.path === '/ideas/idea-1/versions') return json(versions['idea-1']);
       if (call.path === '/runs/run-validate-1') return json(runStatus({ status: 'done', result: { verdict: borderlineGo, evidence } }));
       return undefined;
     });
     expect(await screen.findByText(/Verdict card · Version 1/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'gh-1200#c1' })).toHaveAttribute('href', 'https://example.org/github/gh-1200');
     expect(calls.map((call) => call.path)).toContain('/runs/run-validate-1');
+  });
+
+  it('finds the evidence of an idea that Discover validated in that run’s own entry', async () => {
+    const generated = { ...insufficient, run_id: 'run-d1' };
+    renderApp('/ideas/idea-2', (call) => {
+      if (call.path === '/ideas/idea-2/versions') return json([{ ...versions['idea-2']?.[0], verdict: generated }]);
+      if (call.path === '/runs/run-d1') {
+        const ranked = [
+          { ...discoverIdeas[0], card: borderlineGo, evidence: [] },
+          { ...discoverIdeas[2], card: generated, evidence },
+        ];
+        return json(runStatus({ run_id: 'run-d1', kind: 'discover', status: 'done', result: { ideas: ranked, dropped: [], failed: [] } }));
+      }
+      return undefined;
+    });
+    expect(await screen.findByText(/Verdict card · Version 1/)).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'hn-4411#c0' })).toBeInTheDocument();
+  });
+
+  it('still shows the card when the run of its verdict cannot be read', async () => {
+    renderApp('/ideas/idea-1', (call) => (call.path === '/ideas/idea-1/versions' ? json(versions['idea-1']) : json({ detail: 'run not found' }, 404)));
+    expect(await screen.findByText(/Verdict card · Version 2/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'hn-4411#c0' })).not.toBeInTheDocument();
   });
 });
 

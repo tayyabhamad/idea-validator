@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
+import httpx
 from fastapi.testclient import TestClient
 from iv_validators.main import SCORERS, app
 
+from ivcommon.clients import ServiceError
 from ivcommon.schemas import (
     DIMENSIONS,
     DimensionScore,
@@ -34,6 +37,26 @@ def test_the_four_scorers_are_registered() -> None:
 def test_unknown_scorer_and_bad_body_are_rejected(stack: Any, body: dict[str, Any]) -> None:
     assert client.post("/score/vibes", json=body).status_code == 422
     assert client.post("/score/risk", json={"run_id": "r"}).status_code == 422
+
+
+def test_a_budget_refusal_is_passed_on_as_409_and_never_scored_as_an_abstention(stack: Any, body: dict[str, Any]) -> None:
+    """Out of budget, the run has to stop and ask the user. A 200 with abstained scores would let it reach a verdict."""
+    refusal = {"detail": "budget_exceeded", "exceeded": ["cost_usd"]}
+    # The scoring model passes the tool layer's refusal on: every scorer does the same.
+    stack.scorer_reply = lambda asked: httpx.Response(409, json=refusal)
+    for name in NAMES:
+        response = client.post(f"/score/{name}", json=body)
+        assert response.status_code == 409 and response.json() == refusal, name
+    # The component pick asks the tool layer itself.
+    stack.scorer_reply = None
+    stack.components = ServiceError(409, json.dumps(refusal))
+    response = client.post("/score/feasibility_learning", json=body)
+    assert response.status_code == 409 and response.json() == refusal
+    # Any other failure of the scoring model is still an abstention, as before.
+    stack.components = ["web_ui"]
+    stack.scorer_reply = lambda asked: httpx.Response(500, text="scorer is down")
+    scores = client.post("/score/risk", json=body).json()["scores"]
+    assert [score["abstained"] for score in scores] == [True]
 
 
 def test_four_results_merge_into_six_dimension_scores(stack: Any, body: dict[str, Any], traces: list[TraceRecord]) -> None:

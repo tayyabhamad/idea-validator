@@ -15,7 +15,9 @@
                      the scouts (Hacker News, GitHub, YC), then ingestion (cards, chunks,
                      embeddings), then the snapshot data\kb\cards.jsonl.gz
                      Skipped when the snapshot exists (use -Recollect to do it again).
-    3. fine-tune     on the laptop GPU: jobs\finetune\run_all.ps1 -BuildDataset ...
+                     Then the cluster is stopped (its data is kept) so that the fine-tuning has
+                     the laptop's memory. Start it again with: wsl bash scripts/cluster_up.sh
+    3. fine-tune    on the laptop GPU: jobs\finetune\run_all.ps1 -BuildDataset ...
                      draft labels from the hosted model (stops at -CostCapUsd), reserve the rows
                      for hand-checking, split, train the LoRA adapter, merge, write the GGUF.
 
@@ -35,6 +37,8 @@
   Do not collect: use the snapshot that exists (the script stops if there is none).
 .PARAMETER Recollect
   Collect again even though a snapshot exists.
+.PARAMETER KeepCluster
+  Leave the cluster running during the fine-tuning (safe only with more than 16 GB of memory).
 .PARAMETER DryRun
   Run the checks, print the plan, and stop. Nothing long is started.
 
@@ -48,6 +52,7 @@ param(
     [double]$CostCapUsd = 0.50,
     [switch]$SkipCollect,
     [switch]$Recollect,
+    [switch]$KeepCluster,
     [switch]$DryRun
 )
 
@@ -239,6 +244,20 @@ else {
     Write-Log "=== collect: skipped (the snapshot exists)"
 }
 
+# --------------------------------------------------------------------------- free the memory
+
+# The cluster may hold up to 8 GB of this 16 GB laptop, and merging the adapter into the base model
+# needs about 6 GB by itself. So the cluster is stopped (not deleted: its data stays on its volumes)
+# before the fine-tuning starts. Only this project's k3d cluster is stopped, no other container.
+if ($KeepCluster) {
+    Write-Log "=== cluster: left running (-KeepCluster)"
+}
+else {
+    Write-Log "=== cluster: stopping it to free memory for the fine-tuning (start it again: wsl bash scripts/cluster_up.sh)"
+    $code = Invoke-Wsl 'source scripts/lib.sh && k3d cluster stop "$CLUSTER"'
+    if ($code -ne 0) { Write-Log "WARNING: the cluster did not stop (exit code $code). The fine-tuning starts anyway." }
+}
+
 # --------------------------------------------------------------------------- 3. fine-tune
 
 Write-Log ""
@@ -270,6 +289,7 @@ if (Test-Path -LiteralPath $latestFile) {
     catch { }
 }
 Write-Log "review sheet to hand-check: jobs\finetune\review\review_sheet.csv"
+if (-not $KeepCluster) { Write-Log "the cluster is stopped; start it again with: wsl bash scripts/cluster_up.sh" }
 Write-Log "log: $LogFile"
 
 if ($code -ne 0) {

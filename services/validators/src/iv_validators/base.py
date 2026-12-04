@@ -7,10 +7,15 @@ For each dimension a scorer does the same four things:
   3. ask M10 for the model judgment (`POST scorer/score`),
   4. blend the two with the rubric's weights and round to the nearest 0.5.
 A score always cites evidence ids from this scorer's own retrieval. With none, it abstains.
+
+A model call refused for the run's budget (HTTP 409 from the tool layer, or from the scoring model
+passing it on) is not an abstention: `BudgetRefused` is raised and the route answers 409, so the
+orchestrator stops the run and asks the user.
 """
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import quote
@@ -39,6 +44,25 @@ from .rubrics import blend, feature_score, load_rubric, rubric_id
 tracer = Tracer("validators")
 ABSTAINED = Counter("iv_validators_abstained_total", "Dimension scores returned as abstained", ["dimension", "why"])
 SCORES = Counter("iv_validators_scores_total", "Dimension scores returned with a value", ["dimension"])
+
+
+class BudgetRefused(RuntimeError):
+    """A model call was refused because the run has reached a budget cap."""
+
+    def __init__(self, exceeded: list[str]) -> None:
+        super().__init__("budget_exceeded: " + (", ".join(exceeded) or "limit reached"))
+        self.exceeded = exceeded
+
+
+def budget_refusal(error: ServiceError) -> BudgetRefused | None:
+    """The refusal behind a 409 `{"detail": "budget_exceeded", "exceeded": [...]}`, or None for any other failure."""
+    if error.status != 409 or "budget_exceeded" not in error.detail:
+        return None
+    try:
+        named = json.loads(error.detail).get("exceeded")
+    except (ValueError, AttributeError):
+        named = None
+    return BudgetRefused([str(name) for name in named] if isinstance(named, list) else [])
 
 
 def _short(error: Exception) -> str:
@@ -232,7 +256,12 @@ class Run:
                     model=judged.model or None,
                     output={"score": judged.score, "confidence": judged.confidence, "abstained": judged.abstained},
                 )
-            except (ServiceError, ValidationError) as exc:
+            except ServiceError as exc:
+                span.set(error=f"scoring model failed: {_short(exc)}")
+                refused = budget_refusal(exc)
+                if refused is not None:
+                    raise refused from exc
+            except ValidationError as exc:
                 span.set(error=f"scoring model failed: {_short(exc)}")
         if judged is None:
             return self._abstain(dimension, features, version, "scorer_unavailable", "the scoring model could not be reached")

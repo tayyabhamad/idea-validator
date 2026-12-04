@@ -450,6 +450,10 @@ async def evidence_run(rt: Runtime, ctx: RunContext) -> dict[str, Any]:
 def evidence_apply(ctx: RunContext, out: dict[str, Any]) -> None:
     ctx.evidence = [EvidenceItem.model_validate(item) for item in out.get("items") or []]
     ctx.deep_search = str(out.get("deep_search") or "")
+    if ctx.deep_search not in ("not needed", "ran"):
+        # Declined, skipped or failed: the verdict rests on less evidence than a search would have found.
+        # Served from the cache, it would keep the same idea from ever being offered the search again.
+        ctx.cacheable = False
 
 
 # --------------------------------------------------------------------------- SCORE
@@ -712,9 +716,15 @@ async def apply_change_run(rt: Runtime, ctx: RunContext) -> dict[str, Any]:
     change = resolve_change(payload, latest)
     text = record.text
     if change.mode == "text":
+        # The stored text is what the user typed. Like in INTAKE, it passes the input rail before a model sees it.
+        request = InputGuardRequest(text=record.text, kind="idea", run_id=ctx.run_id)
+        guard = InputGuardResponse.model_validate(await rt.call(ctx, "critic", "POST", "/guard/input", request))
+        if not guard.allowed:
+            return {"blocked": guard.reason or "the input rail refused this text", "flags": guard.flags}
         # One model call rewrites the idea so that it applies the change, for example a narrower segment.
         rewritten = await rt.llm(
-            ctx, "whatif_rewrite", RewriteOut, idea_title=record.title, idea_text=record.text, change=change.description
+            ctx, "whatif_rewrite", RewriteOut, idea_title=record.title,
+            idea_text=guard.cleaned_text.strip() or record.text, change=change.description,
         )
         text = rewritten.text.strip()
     created = await rt.call(
@@ -728,6 +738,9 @@ async def apply_change_run(rt: Runtime, ctx: RunContext) -> dict[str, Any]:
 
 
 def apply_change_apply(ctx: RunContext, out: dict[str, Any]) -> None:
+    if out.get("blocked"):
+        ctx.blocked = str(out["blocked"])
+        return
     ctx.idea = IdeaInput(idea_id=out["idea_id"], title=out["title"] or "Untitled idea", text=out["text"])
     ctx.base_text = ctx.idea.text
     ctx.version = int(out["version"])

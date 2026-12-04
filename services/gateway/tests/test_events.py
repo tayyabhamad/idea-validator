@@ -143,7 +143,7 @@ async def test_a_finished_run_whose_events_are_gone_closes_at_once_with_its_stor
     response = await asyncio.wait_for(api.get("/runs/run_1/events", headers=auth), timeout=5)
     events = parse(response.text)
     assert len(events) == 1 and events[0]["id"] is None
-    assert events[0]["event"]["type"] == "result" and events[0]["event"]["data"] == {"result": {"verdict": "GO", "score": 73.5}}
+    assert events[0]["event"]["type"] == "result" and events[0]["event"]["data"] == {"verdict": "GO", "score": 73.5}
 
     upstream.get(f"{PROFILE}/runs/run_1").respond(json={**RUN, "status": "failed", "error": "budget exceeded"})
     failed = parse((await asyncio.wait_for(api.get("/runs/run_1/events", headers=auth), timeout=5)).text)

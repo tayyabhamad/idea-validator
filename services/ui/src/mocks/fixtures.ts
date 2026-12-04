@@ -1,15 +1,20 @@
 // Typed mock data that follows ivcommon/schemas.py. Used by the component tests and by the
 // development mock gateway (mock/plugin.ts). Never imported by code that ships.
 
+import { DIMENSIONS } from '../api/types.ts';
 import type {
   ApprovalPrompt,
   BudgetState,
   ChallengeResult,
+  CompareCell,
   CompareResult,
+  CompareSide,
+  Dimension,
   DiscoverIdea,
   EvidenceItem,
   IdeaSummary,
   IdeaVersion,
+  LatestVerdict,
   Question,
   RunEvent,
   RunStatus,
@@ -226,48 +231,62 @@ export const trace: TraceRecord[] = [
   },
 ];
 
+/** The short form of a verdict that `GET /ideas` carries for each idea. */
+export function latestVerdict(verdict: Verdict): LatestVerdict {
+  const { version, verdict: label, stability, score, confidence } = verdict;
+  return { version, verdict: label, stability, score, confidence };
+}
+
+/** Rows of `GET /ideas`. The text of an idea is not in this list: it is on its versions. */
 export const ideas: IdeaSummary[] = [
   {
     id: 'idea-1',
     title: 'Office hours queue for course staff',
-    text: 'A shared queue for course office hours that groups student questions by topic, so teaching assistants answer one topic at a time.',
     source: 'own',
     created_at: '2026-12-02T14:05:00Z',
     latest_version: 2,
+    latest_verdict: latestVerdict(stableGoV2),
   },
   {
     id: 'idea-2',
     title: 'Lab equipment booking with usage forecasts',
-    text: 'Book shared lab equipment and predict busy weeks from past bookings.',
     source: 'generated',
     created_at: '2026-12-03T09:40:00Z',
     latest_version: 1,
+    latest_verdict: latestVerdict(insufficient),
   },
   {
     id: 'idea-3',
     title: 'Campus-wide tutoring marketplace',
-    text: 'A marketplace with payments, scheduling, video calls and reviews for every course on campus.',
     source: 'own',
     created_at: '2026-12-03T16:20:00Z',
     latest_version: 1,
+    latest_verdict: latestVerdict(noGoHours),
   },
 ];
 
-function version(idea: IdeaSummary, verdict: Verdict | null, note = '', created_at = idea.created_at): IdeaVersion {
+export const ideaTexts: Record<string, string> = {
+  'idea-1':
+    'A shared queue for course office hours that groups student questions by topic, so teaching assistants answer one topic at a time.',
+  'idea-2': 'Book shared lab equipment and predict busy weeks from past bookings.',
+  'idea-3': 'A marketplace with payments, scheduling, video calls and reviews for every course on campus.',
+};
+
+function version(idea: IdeaSummary, verdict: Verdict | null, change_note = '', created_at = idea.created_at): IdeaVersion {
   return {
     idea_id: idea.id,
     version: verdict?.version ?? 1,
     title: idea.title,
-    text: idea.text,
-    note,
+    text: ideaTexts[idea.id] ?? '',
+    change_note,
     created_at,
     verdict,
-    evidence: verdict ? evidence : undefined,
   };
 }
 
 const [ideaOne, ideaTwo, ideaThree] = ideas as [IdeaSummary, IdeaSummary, IdeaSummary];
 
+/** Rows of `GET /ideas/{id}/versions`. The evidence of a verdict is in the result of its run. */
 export const versions: Record<string, IdeaVersion[]> = {
   'idea-1': [
     version(ideaOne, borderlineGo),
@@ -277,10 +296,31 @@ export const versions: Record<string, IdeaVersion[]> = {
   'idea-3': [version(ideaThree, noGoHours)],
 };
 
-export const compareResult: CompareResult = {
-  a: { idea_id: 'idea-1', title: ideaOne.title, version: 2, verdict: stableGoV2 },
-  b: { idea_id: 'idea-3', title: ideaThree.title, version: 1, verdict: noGoHours },
-};
+function compareSide(idea: IdeaSummary, verdict: Verdict | null): CompareSide {
+  const short = verdict ? latestVerdict(verdict) : { version: null, verdict: null, stability: null, score: null, confidence: null };
+  return { idea_id: idea.id, title: idea.title, ...short };
+}
+
+function compareCell(verdict: Verdict | null, dimension: Dimension): CompareCell {
+  const score = verdict?.scores.find((item) => item.dimension === dimension && !item.abstained);
+  return score ? { score: score.score, confidence: score.confidence } : { score: null, confidence: null };
+}
+
+/** `GET /compare` as the gateway builds it from the latest verdict of each idea. */
+export function comparison(a: IdeaSummary, verdictA: Verdict | null, b: IdeaSummary, verdictB: Verdict | null): CompareResult {
+  return {
+    a: compareSide(a, verdictA),
+    b: compareSide(b, verdictB),
+    dimensions: DIMENSIONS.map((dimension) => {
+      const left = compareCell(verdictA, dimension);
+      const right = compareCell(verdictB, dimension);
+      const delta = left.score !== null && right.score !== null ? right.score - left.score : null;
+      return { dimension, a: left, b: right, delta };
+    }),
+  };
+}
+
+export const compareResult: CompareResult = comparison(ideaOne, stableGoV2, ideaThree, noGoHours);
 
 export const discoverIdeas: DiscoverIdea[] = [
   {

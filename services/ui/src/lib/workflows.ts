@@ -28,9 +28,22 @@ const DISCOVER: WorkflowStep[] = [
   { state: 'DONE', label: 'Done', hint: '' },
 ];
 
-const WORKFLOWS: Record<string, WorkflowStep[]> = { validate: VALIDATE, discover: DISCOVER };
+// A what-if is a Validate run with one step in front: the change becomes the next version of the idea.
+const WHATIF: WorkflowStep[] = [
+  { state: 'APPLY_CHANGE', label: 'Apply change', hint: 'The change becomes the next version of the idea' },
+  ...VALIDATE,
+];
 
-/** The steps for a run kind, or an empty list when the contract does not define them. */
+const CHALLENGE: WorkflowStep[] = [
+  { state: 'LOAD_VERDICT', label: 'Load verdict', hint: 'The stored verdict and its evidence' },
+  { state: 'CHALLENGE', label: 'Challenge', hint: 'Skeptic objects, critic keeps what is backed, the engine recomputes' },
+  { state: 'CARD', label: 'Card', hint: 'Store and publish the result' },
+  { state: 'DONE', label: 'Done', hint: '' },
+];
+
+const WORKFLOWS: Record<string, WorkflowStep[]> = { validate: VALIDATE, discover: DISCOVER, whatif: WHATIF, challenge: CHALLENGE };
+
+/** The steps for a run kind, or an empty list for a kind this page does not know. */
 export function workflowSteps(kind: string): WorkflowStep[] {
   return WORKFLOWS[kind] ?? [];
 }

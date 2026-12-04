@@ -165,6 +165,7 @@ class IdeaItem(Model):
 class IdeaVersionItem(Model):
     idea_id: str
     version: int
+    title: str = ""  # the idea's title: a version changes the text, never the title
     text: str
     change_note: str = ""
     created_at: datetime | None = None

@@ -12,7 +12,7 @@ import pytest
 import respx
 from iv_scorer import engine
 from iv_scorer.config import ScorerConfig, parse_config
-from iv_scorer.engine import bound_schema, parse_output, score
+from iv_scorer.engine import BudgetRefused, bound_schema, parse_output, score
 from iv_scorer.prompting import build_messages
 from iv_scorer.rubrics import load_rubric
 from prometheus_client import REGISTRY
@@ -216,11 +216,25 @@ async def test_hosted_backend_rejects_an_unknown_evidence_id_then_accepts_the_co
 
 
 @respx.mock
-async def test_hosted_backend_abstains_when_the_tool_layer_refuses(evidence: list[EvidenceItem]) -> None:
+async def test_hosted_backend_abstains_when_the_tool_layer_fails(evidence: list[EvidenceItem]) -> None:
     before = fallbacks()
-    respx.post(TOOLS_LLM).mock(return_value=httpx.Response(409, json={"detail": "budget_exceeded", "exceeded": ["cost_usd"]}))
+    respx.post(TOOLS_LLM).mock(return_value=httpx.Response(424, json={"detail": "provider answered 400"}))
     result = await score(request(evidence), HOSTED, tracer)
     assert result.abstained and fallbacks() == before  # nothing to fall back from
+
+
+@respx.mock
+async def test_a_budget_refusal_is_raised_and_not_turned_into_an_abstention(evidence: list[EvidenceItem]) -> None:
+    """A run out of budget has to stop and ask the user. An abstention would let it go on to a verdict."""
+    refusal = {"detail": "budget_exceeded", "exceeded": ["cost_usd"]}
+    respx.post(TOOLS_LLM).mock(return_value=httpx.Response(409, json=refusal))
+    with pytest.raises(BudgetRefused) as raised:
+        await score(request(evidence), HOSTED, tracer)
+    assert raised.value.exceeded == ["cost_usd"]
+    # The same after the local model failed: the fallback call is refused, so the score is not given.
+    respx.post(MODEL_SERVER).mock(return_value=httpx.Response(500))
+    with pytest.raises(BudgetRefused):
+        await score(request(evidence), LOCAL, tracer)
 
 
 async def test_hosted_backend_replays_a_recorded_response(

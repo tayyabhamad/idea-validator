@@ -73,6 +73,10 @@ All bodies are JSON. Model names refer to `ivcommon/schemas.py`. Every service a
 | `POST /budget/{run_id}/extend` | `BudgetExtend` | `BudgetState` | After the user approves |
 
 A call that would exceed a cap is refused with HTTP 409 and body `{"detail": "budget_exceeded", "exceeded": [...]}`.
+Every service between the tool layer and the orchestrator passes this refusal on as its own 409 with the same `detail`:
+scorer `POST /score`, validators `POST /score/{scorer}` and the three ideation endpoints. It is never turned into an
+abstained score, because the orchestrator must see it to pause the run and ask the user (section 5). The one exception
+is critic `POST /check`, which stays fail-closed: a claim it could not judge is reported as not supported.
 
 ### kb (M6)
 | Method and path | In | Out |
@@ -81,19 +85,19 @@ A call that would exceed a cap is refused with HTTP 409 and body `{"detail": "bu
 | `POST /cards/lookup` | `CardLookupRequest` | `CardLookupResponse` |
 | `GET /cards/{card_id}` | | `IdeaCard` |
 | `GET /cards?offset=&limit=&kind=` | | `{"items": [IdeaCard], "total": n}` |
-| `GET /cards/vectors?offset=&limit=` | | `{"items": [{"card_id", "vector": [float]}]}` (one vector per card, for clustering) |
+| `GET /cards/vectors?offset=&limit=` | | `{"items": [{"card_id", "vector": [float]}], "total": n}` (one vector per card, for clustering) |
 | `PUT /cards/niches` | `{"assignments": {card_id: niche_id}}` | `{"updated": n}` |
-| `POST /raw` | `{"items": [RawItem]}` | `{"accepted": n}` |
+| `POST /raw` | `{"items": [RawItem]}` | `{"accepted": n, "queued": n}` (`queued` counts new or changed items only) |
 | `POST /ingest/run` | `{"limit": n?}` | `IngestionRun` (raw items to cards: dedupe, chunk, embed, index; repeatable) |
 | `GET /stats` | | `KBStats` |
 
 ### analyst (M7)
 | Method and path | In | Out |
 |---|---|---|
-| `POST /recompute` | | `{"niches": n, "gaps": n}` |
+| `POST /recompute?run_id=` | | `{"niches": n, "gaps": n}`; 409 while the knowledge base has no cards |
 | `GET /niches` | | `[Niche]` |
 | `GET /niches/{id}/series` | | `[NichePoint]` (monthly) |
-| `POST /niches/match` | `{"text", "interests": [str], "top_k": 3}` | `[Niche]` with `similarity` |
+| `POST /niches/match` | `{"text", "interests": [str], "top_k": 3, "run_id"?, "parent_step"?}` | `[Niche]` with `similarity` |
 | `GET /gaps?niche_ids=a,b&limit=` | | `[Gap]` |
 
 ### ideation (M8)
@@ -120,6 +124,8 @@ then blends the two as its rubric file says. The orchestrator calls the four in 
 `POST /score` with `RubricScoreRequest`, returning `DimensionScore`. Output is validated against the schema,
 evidence ids must be a subset of the evidence supplied, invalid output is retried once, then the call falls back to the
 hosted model and the fallback is counted. `model-server` is the llama.cpp container that holds the fine-tuned GGUF.
+A model that fails or answers nonsense gives an abstained score. A budget refusal from the tool layer does not: it is
+answered with 409 `{"detail": "budget_exceeded", "exceeded": [...]}`, and validators answer the same way.
 
 ### verdict (M11)
 | Method and path | In | Out |
@@ -153,13 +159,13 @@ Layered: routes, services, repositories. Postgres schema `app`, migrations with 
 |---|---|
 | `POST /users`, `POST /users/verify` | create a user (argon2 hash), check a password |
 | `GET /profiles/{user_id}`, `PUT /profiles/{user_id}` | read, update (bumps `version`) |
-| `POST /ideas`, `GET /ideas?user_id=`, `GET /ideas/{id}` | ideas (`source`: own or generated) |
-| `POST /ideas/{id}/versions`, `GET /ideas/{id}/versions` | idea versions, each with its verdict if it has one |
-| `POST /verdicts`, `GET /verdicts?idea_id=&version=` | store and read a `Verdict` with its dimension scores |
-| `POST /runs`, `GET /runs/{id}`, `PATCH /runs/{id}` | run records (`RunStatus`) |
+| `POST /ideas`, `GET /ideas?user_id=`, `GET /ideas/{id}` | ideas (`source`: own or generated), newest first, each with `latest_version` and `latest_verdict` (`{"version", "verdict", "stability", "score", "confidence"}` or null) |
+| `POST /ideas/{id}/versions`, `GET /ideas/{id}/versions` | idea versions, oldest first: `{"idea_id", "version", "text", "change_note", "created_at", "verdict"}`, the verdict null until one is stored |
+| `POST /verdicts`, `GET /verdicts?idea_id=&version=` | store and read a `Verdict` with its dimension scores, by version, oldest first. A verdict stored again for the same version (a challenge) is kept too, and the newest one is that version's verdict |
+| `POST /runs`, `GET /runs/{id}`, `PATCH /runs/{id}` | run records (`RunStatus`, with the result) |
 | `GET /runs/{id}/steps/{name}`, `PUT /runs/{id}/steps/{name}` | step results with an input hash, so a re-run skips unchanged steps |
-| `POST /approvals`, `GET /approvals?run_id=` | approval decisions |
-| `POST /conversations/{idea_id}/turns`, `GET /conversations/{idea_id}` | clarifying questions and answers |
+| `POST /approvals`, `GET /approvals?run_id=` | approval decisions: `{"run_id", "action", "decision": "approved" or "declined", "estimate_cost_usd"}`. Written by the orchestrator only, once per decision |
+| `POST /conversations/{idea_id}/turns`, `GET /conversations/{idea_id}` | clarifying questions and answers; both return `{"idea_id", "turns": [{"role", "text", "question_id", "run_id", "ts"}]}` |
 | `GET /cache/{key}`, `PUT /cache/{key}?ttl=` | Redis cache, hit or miss is reported in the body and in metrics |
 
 ### orchestrator (M3)
@@ -168,12 +174,15 @@ Layered: routes, services, repositories. Postgres schema `app`, migrations with 
 | `POST /runs` | `RunStart` | 202, the run executes in the background |
 | `GET /runs/{id}` | | `RunStatus` |
 | `POST /runs/{id}/answer` | `{"answers": {question_id: text}}` | `RunStatus` |
-| `POST /runs/{id}/approve` | `{"approve": bool}` | `RunStatus` |
+| `POST /runs/{id}/approve` | `{"approve": bool}` | `RunStatus`. The orchestrator stores the decision in profile (`POST /approvals`) |
+
+The orchestrator stores the run's status in profile **before** it sends a `question`, `approval_request`, `result` or
+`error` event, so whoever reads `GET /runs/{id}` on hearing the event finds the questions, the prompt or the result there.
 
 ### scouts (M4)
 | Method and path | In | Out |
 |---|---|---|
-| `POST /scout` | `{"query": str?, "sources": [str], "max_pages": n, "run_id": str}` | `{"items": n, "by_source": {...}, "errors": {...}}` |
+| `POST /scout` | `{"query": str?, "sources": [str], "max_pages": n, "run_id": str, "months": n?, "parent_step": n?}` | `{"items": n, "by_source": {...}, "errors": {...}}` |
 
 The same code runs as a CronJob: `python -m iv_scouts.run --source hn|github|yc|producthunt --months 24`.
 
@@ -187,14 +196,49 @@ Auth is a bearer JWT from `/auth/login`. The browser talks only to the gateway.
 | `GET /profile`, `PUT /profile` | `StudentProfile` |
 | `POST /discover` | body `{"wish": str?}`, returns `{"run_id"}` |
 | `POST /validate` | body `{"title", "text"}` or `{"idea_id"}`, returns `{"run_id", "idea_id"}` |
-| `GET /runs/{id}` | `RunStatus` |
-| `GET /runs/{id}/events` | Server-Sent Events of `RunEvent`, replayable with `Last-Event-ID` |
-| `POST /runs/{id}/answer`, `POST /runs/{id}/approve` | answer clarifying questions, approve or decline a costly step |
-| `POST /ideas/{id}/challenge` | body `{"dimension", "claim"?}`, returns `{"run_id"}` |
-| `POST /ideas/{id}/whatif` | body `{"option_index": n}` or a `WhatIfChange`, returns `{"run_id"}` and creates the next version |
-| `GET /ideas`, `GET /ideas/{id}/versions`, `GET /compare?a=&b=` | history, versions, side-by-side comparison on six dimensions |
-| `GET /runs/{id}/trace`, `GET /ops/summary` | trace and dashboard data for the UI |
+| `GET /runs/{id}` | `RunStatus`: `questions` while `waiting_answer`, `approval` while `waiting_approval`, `result` when `done`, `spend` with the caps |
+| `GET /runs/{id}/events` | Server-Sent Events of `RunEvent`, replayable with `Last-Event-ID`. The stream ends after a `result` or `error` event |
+| `POST /runs/{id}/answer`, `POST /runs/{id}/approve` | body `{"answers": {question_id: text}}` or `{"approve": bool}`, returns `RunStatus`. The gateway only forwards; the orchestrator records the decision |
+| `POST /ideas/{id}/challenge` | body `{"dimension", "claim"?}` (`claim` at most 500 characters), returns `{"run_id", "idea_id"}` |
+| `POST /ideas/{id}/whatif` | body `{"option_index": n}` or a `WhatIfChange`, returns `{"run_id", "idea_id"}`. 409 without a verdict, 422 for an option the latest verdict does not offer. The run itself creates the next version |
+| `GET /ideas`, `GET /ideas/{id}/versions`, `GET /compare?a=&b=` | history, versions, side-by-side comparison on six dimensions (bodies below) |
+| `GET /runs/{id}/trace`, `GET /ops/summary` | `[TraceRecord]` and the agentops summary, for the UI |
 | `GET /metrics`, `/health`, `/ready` | |
+
+**History bodies** (`services/gateway/src/iv_gateway/schemas.py`, mirrored in `services/ui/src/api/types.ts`):
+
+- `GET /ideas`: newest first, `[{"id", "title", "source", "created_at", "latest_version", "latest_verdict"}]`, where
+  `latest_verdict` is `{"version", "verdict", "stability", "score", "confidence"}` or null. The idea's text is on its versions.
+- `GET /ideas/{id}/versions`: oldest first, `[{"idea_id", "version", "title", "text", "change_note", "created_at", "verdict"}]`.
+  `title` is the idea's title, `change_note` says what a what-if changed, `verdict` is the full `Verdict` or null.
+  The evidence items a verdict cites are not repeated here: they are in the result of the run that produced it
+  (`verdict.run_id`, read with `GET /runs/{id}`).
+- `GET /compare?a=&b=`: `{"a": side, "b": side, "dimensions": [{"dimension", "a": cell, "b": cell, "delta"}]}`, with one
+  row for each of the six dimensions. A side is the idea's latest verdict in short,
+  `{"idea_id", "title", "version", "verdict", "stability", "score", "confidence"}`, the last five null when the idea has no
+  verdict yet. A cell is `{"score", "confidence"}`, both null when the scorer abstained. `delta` is b minus a, or null.
+
+**`RunStatus.result`**, which is also the `data` of the `result` event:
+
+- validate and what-if: `{"idea_id", "title", "version", "verdict": Verdict, "evidence": [EvidenceItem], "cache_hit",
+  "deep_search", "failed_scorers", "challenge": {"skipped", "accepted", "discarded", "adjustments"}, "reused_steps", "message"?}`.
+  `deep_search` is `not needed`, `ran`, `declined`, `skipped: ...` or `failed: ...`.
+- challenge: the same, plus `{"dimension", "claims", "defended", "removed"}`. A claim is
+  `{"id", "text", "evidence_ids", "dimension", "supported", "reason", "missing_ids"}`; `supported: false` means it was removed.
+  The recomputed verdict keeps the version number and becomes that version's verdict.
+- discover: `{"ideas": [...], "dropped": [...], "failed": [...], "rounds", "message", "reused_steps"}`. A ranked idea is
+  `{"rank", "idea_id", "ref", "title", "pitch", "verdict", "stability", "score", "confidence", "reason", "card": Verdict,
+  "evidence": [EvidenceItem]}`; here `verdict` is the label. A dropped idea is `{"ref", "title", "round", "dimension",
+  "reason", "evidence_ids"}`.
+
+**`RunEvent.data` by type:** `state` `{"state"}`; `spend` the `BudgetState` counters with `caps`; `question` one `Question`
+(one event for each question); `approval_request` the `ApprovalPrompt` (`action` is `deep_search` or `extend_budget`);
+`result` the run's result; `error` `{"state"}`, the state that failed; `tool_call` and `llm_call` `{"step_id", "tool", "model",
+"tokens_in", "tokens_out", "cost_usd", "latency_ms", "cache_hit", "error"}`; `agent_end` carries `{"reused": true}` for a
+step taken over from an earlier run; `info` is free text (a traced decision is sent as `info` with the fields of a tool
+call), and `INTAKE` sends one with `{"cache_hit": true}` when the verdict came from the cache.
+For a run that is already over, the stream replays the stored events. If they have expired, it closes with one `result`
+(or `error`) event built from the stored status, with the same `data` as the live one.
 
 ## 5. Workflows (orchestrator state machines)
 
@@ -210,7 +254,27 @@ M11 recomputes with the adjustments) → `CARD` (store, emit result) → `DONE`.
 (ideas with an evidence-backed fatal objection are dropped) → `VALIDATE_SURVIVORS` (the Validate steps for each survivor,
 bounded parallelism) → `RANK` → `DONE`.
 
+**What-if:** `APPLY_CHANGE` → the Validate states. `APPLY_CHANGE` stores the change as the next version of the idea
+(`POST profile /ideas/{id}/versions`, with the change as `change_note`). An `option_index` is resolved here against the
+latest verdict's `what_would_make_go`: an option that changes the idea itself is applied by rewriting the text (the stored
+text passes the input rail first, then one model call rewrites what the rail returned), an hours option changes the
+profile for this run only (the stored profile is untouched and the verdict cache is not used).
+Steps whose input hash is the same as in the run that produced the earlier verdict are taken over, not run again;
+the result lists them in `reused_steps`.
+
+**Challenge:** `LOAD_VERDICT` → `CHALLENGE` → `CARD` → `DONE`, on one dimension of the latest verdict.
+
+No run emits a `state` event for `DONE`: the `result` event ends the stream.
+
 Waiting states: `WAITING_ANSWER`, `WAITING_APPROVAL`. A run resumes when the gateway forwards the answer or decision.
+There are two approval prompts. `deep_search` is asked in `EVIDENCE` when the budget guard answers `ask`; a decline goes
+on with the evidence there is, which ends in `INSUFFICIENT_EVIDENCE` if it is too thin. `extend_budget` is asked when a
+cap of the run's budget is reached, either before a costly state or when a service passes on the tool layer's 409
+(section 3): the run stops inside that state, with no verdict on half the scores, and an approval adds the run kind's
+caps once more. The run's status carries the spend when either prompt appears.
+
+A verdict is written to the verdict cache only when its deep search was `not needed` or `ran`. After a declined, skipped
+or failed deep search the same idea is asked about again on the next run, instead of being served the earlier answer.
 
 ## 6. Storage
 

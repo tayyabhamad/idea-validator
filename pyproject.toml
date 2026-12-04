@@ -1,6 +1,6 @@
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
-testpaths = ["services", "libs", "eval", "jobs"]
+testpaths = ["services", "libs", "eval", "jobs", "tests"]
 addopts = "-q --import-mode=importlib"
 pythonpath = [
   "libs/common",
@@ -9,6 +9,7 @@ pythonpath = [
   "services/ideation/src", "services/validators/src", "services/scorer/src",
   "services/verdict/src", "services/critic/src", "services/agentops/src",
   "jobs/evaluation/src", "jobs/finetune/src",
+  "tests/e2e",
 ]
 
 [tool.ruff]

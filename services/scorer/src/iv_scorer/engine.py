@@ -8,6 +8,10 @@ Order of events for `POST /score`:
      evidence ids that were all supplied in the request. An invalid reply is retried once.
   4. If the local model still fails, fall back to the hosted model. The fallback is counted and traced.
   5. If the hosted model fails too, abstain.
+
+One failure is not an abstention: when the tool layer refuses the call because the run's budget is
+used up (HTTP 409), `BudgetRefused` is raised and the route answers 409 as well. The orchestrator
+then stops the run and asks the user, instead of deciding a verdict on scores that were never asked for.
 """
 
 from __future__ import annotations
@@ -36,6 +40,25 @@ FALLBACKS = Counter(
 )
 ABSTAINED = Counter("iv_scorer_abstained_total", "Scores the scorer declined to give", ["dimension", "why"])
 SCORED = Counter("iv_scorer_scores_total", "Scores returned, by the backend that produced them", ["dimension", "backend"])
+
+
+class BudgetRefused(RuntimeError):
+    """The tool layer refused the model call: the run has reached a budget cap."""
+
+    def __init__(self, exceeded: list[str]) -> None:
+        super().__init__("budget_exceeded: " + (", ".join(exceeded) or "limit reached"))
+        self.exceeded = exceeded
+
+
+def budget_refusal(error: ServiceError) -> BudgetRefused | None:
+    """The refusal behind a 409 `{"detail": "budget_exceeded", "exceeded": [...]}`, or None for any other failure."""
+    if error.status != 409 or "budget_exceeded" not in error.detail:
+        return None
+    try:
+        named = json.loads(error.detail).get("exceeded")
+    except (ValueError, AttributeError):
+        named = None
+    return BudgetRefused([str(name) for name in named] if isinstance(named, list) else [])
 
 
 class ScoreOutput(Model):
@@ -168,20 +191,27 @@ async def _ask_hosted(
     parent_step: int,
 ) -> tuple[ScoreOutput, str] | None:
     """The hosted model through the tool layer. `llm_json` validates against `schema` and retries
-    once itself; the tool layer traces the call. Returns None when it gives up."""
+    once itself; the tool layer traces the call. Returns None when it gives up, and raises
+    `BudgetRefused` when the tool layer refused the call for the run's budget."""
     try:
         output, response = await llm_json(
             agent=AGENT, system=messages[0]["content"], user=messages[1]["content"], schema=schema,
             run_id=request.run_id, tier=config.fallback_tier, parent_step=parent_step,
             max_tokens=config.max_tokens, temperature=config.temperature,
         )
-    except (LLMOutputError, ServiceError, ReplayMiss, ValueError):
+    except ServiceError as exc:
+        refused = budget_refusal(exc)
+        if refused is not None:
+            raise refused from exc
+        return None
+    except (LLMOutputError, ReplayMiss, ValueError):
         return None
     return output, response.model or f"hosted:{config.fallback_tier}"
 
 
 async def score(request: RubricScoreRequest, config: ScorerConfig, tracer: Tracer) -> DimensionScore:
-    """The model's judgment for one dimension, or an abstention. Never raises for a bad model reply."""
+    """The model's judgment for one dimension, or an abstention. Never raises for a bad model reply;
+    raises `BudgetRefused` when the run's budget is used up."""
     rubric = load_rubric(request.dimension)
     version = rubric_id(rubric)
     allowed = [evidence_id for evidence_id, _ in prompt_evidence(request.evidence)]

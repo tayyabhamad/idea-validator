@@ -44,8 +44,9 @@ async def list_ideas(user_id: User) -> Any:
 
 @router.get("/ideas/{idea_id}/versions", response_model=list[IdeaVersionItem])
 async def idea_versions(idea: OwnedIdea) -> Any:
-    """Every version of the idea, each with its verdict when it has one."""
-    return await upstream.profile("GET", f"/ideas/{idea['id']}/versions")
+    """Every version of the idea, oldest first, each with the idea's title and its verdict when it has one."""
+    versions = await upstream.profile("GET", f"/ideas/{idea['id']}/versions")
+    return [{**version, "title": idea.get("title", "")} for version in versions or []]
 
 
 # --------------------------------------------------------------------------- comparison
