@@ -455,7 +455,7 @@ ENV CASC_JENKINS_CONFIG=/usr/share/jenkins/ref/casc/jenkins.yaml
 ENV JAVA_OPTS="-Djenkins.install.runSetupWizard=false"
 ```
 
-`plugins.txt` (names; pin versions with the command above before committing): `workflow-aggregator`, `git`, `configuration-as-code`, `job-dsl`, `credentials-binding`, `plain-credentials`, `timestamper`, `pipeline-stage-view`. Exact current plugin versions are UNVERIFIED.
+`plugins.txt` (pinned on 2026-12-05: the eight names below plus everything they pull in): `workflow-aggregator`, `git`, `configuration-as-code`, `job-dsl`, `credentials-binding`, `plain-credentials`, `timestamper`, `pipeline-stage-view`. Exact current plugin versions are UNVERIFIED.
 
 `jenkins.install.runSetupWizard=false` skips the wizard and leaves Jenkins open unless a security realm is configured, which the JCasC file below does. It only takes effect on the first start of a given Jenkins home. https://www.jenkins.io/doc/book/managing/system-properties/
 

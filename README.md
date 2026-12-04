@@ -75,6 +75,21 @@ It continues where it stopped when started again, and writes `logs/overnight-<ti
 The model comparison is not part of it: it needs the hand-checked labels first
 ([jobs/finetune/README.md](jobs/finetune/README.md)).
 
+## After the hand work
+
+Two things only people can do: check at least 60 of the drafted training labels
+(`jobs/finetune/review/review_sheet.csv`, see [jobs/finetune/README.md](jobs/finetune/README.md))
+and label the 40 evaluation ideas, two people independently
+(`eval/labelled/sheets/`, see [eval/labelled/README.md](eval/labelled/README.md)). Then one
+script turns them into results: the model comparison, the verdict evaluation against the running
+system, the threshold tuning and the report.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\after_labels.ps1
+```
+
+It stops with a message when a sheet is not ready, and `-From <step>` starts again later on.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). `main` is protected: pull requests, one approving review, green checks.
