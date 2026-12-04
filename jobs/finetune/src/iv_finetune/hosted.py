@@ -39,6 +39,8 @@ class Tier:
     fallbacks: tuple[str, ...]
     base_url: str
     prices: dict[str, tuple[float, float]] = field(default_factory=dict)  # USD per million tokens (in, out)
+    temperature: bool = True  # False: requests carry no temperature (config/models.yaml says why)
+    reasoning: bool = True  # False: requests ask the model not to think before answering
 
     def price(self, model: str) -> tuple[float, float]:
         if model in self.prices:
@@ -81,6 +83,8 @@ def load_tier(name: str, models: Mapping[str, Any] | None = None) -> Tier:
         fallbacks=tuple(str(model) for model in tiers[name].get("fallbacks") or []),
         base_url=str(raw.get("base_url", "https://openrouter.ai/api/v1")).rstrip("/"),
         prices=prices,
+        temperature=tiers[name].get("temperature", True) is not False,
+        reasoning=tiers[name].get("reasoning", True) is not False,
     )
 
 
@@ -118,6 +122,8 @@ class ChatClient:
         price: Callable[[str], tuple[float, float]] | None = None,
         openrouter: bool = False,
         client: httpx.Client | None = None,
+        send_temperature: bool = True,
+        reasoning: bool = True,
         timeout_s: float = 90.0,
         retries: int = 2,
         sleep: Callable[[float], None] = time.sleep,
@@ -128,6 +134,8 @@ class ChatClient:
         self._key = api_key
         self._price = price or (lambda _model: (0.0, 0.0))
         self.openrouter = openrouter
+        self.send_temperature = send_temperature
+        self.reasoning = reasoning
         self.client = client or httpx.Client()
         self.timeout_s = timeout_s
         self.retries = retries
@@ -138,7 +146,10 @@ class ChatClient:
         key = os.environ.get(KEY_ENV, "").strip()
         if not key:
             raise PipelineError(f"{KEY_ENV} is not set. Set it in this shell; it is never read from a file.")
-        return cls(tier.base_url, tier.model, api_key=key, fallbacks=tier.fallbacks, price=tier.price, openrouter=True, **kwargs)
+        return cls(
+            tier.base_url, tier.model, api_key=key, fallbacks=tier.fallbacks, price=tier.price, openrouter=True,
+            send_temperature=tier.temperature, reasoning=tier.reasoning, **kwargs,
+        )
 
     def _scrub(self, text: str) -> str:
         return text.replace(self._key, "[redacted]") if self._key else text
@@ -149,9 +160,12 @@ class ChatClient:
         body: dict[str, Any] = {
             "model": self.model,
             "messages": [{"role": m["role"], "content": m["content"]} for m in messages],
-            "temperature": temperature,
             "max_tokens": max_tokens,
         }
+        if self.send_temperature:
+            body["temperature"] = temperature
+        if not self.reasoning:
+            body["reasoning"] = {"enabled": False}
         if self.fallbacks:
             body["models"] = [self.model, *self.fallbacks]
         if schema is not None:

@@ -3,16 +3,29 @@
 # is used when present; these prices are the fallback.
 models_version: mdl1
 base_url: https://openrouter.ai/api/v1
+# Two request settings per tier, both found by calling the models on 2026-12-05:
+#   temperature: false   the request carries no temperature. No endpoint of claude-haiku-5.5 or
+#                        gpt-6-luna accepts a temperature together with a JSON schema, and the
+#                        tool layer only routes to endpoints that honour every parameter it sends
+#                        (OpenRouter answers 404 "No endpoints found" otherwise).
+#   reasoning: false     the request asks the model not to think before it answers. Thinking tokens
+#                        are billed against max_tokens: with it on, deepseek-v4.1-flash returned an
+#                        empty or cut-off answer for 60 of 72 requests with max_tokens 220.
 tiers:
   agent:
     model: anthropic/claude-haiku-5.5
     fallbacks: [openai/gpt-6-luna]
+    temperature: false
+    reasoning: false
   judge:
     model: anthropic/claude-haiku-5.5
     fallbacks: [openai/gpt-6-luna]
+    temperature: false
+    reasoning: false
   bulk:
     model: deepseek/deepseek-v4.1-flash-1017
     fallbacks: [openai/gpt-6-luna]
+    reasoning: false
 prices:
   anthropic/claude-haiku-5.5:        {in: 0.10, out: 0.50}
   openai/gpt-6-luna:                 {in: 0.10, out: 0.50}

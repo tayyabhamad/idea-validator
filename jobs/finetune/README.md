@@ -63,6 +63,10 @@ Evaluation is **not** part of this run. Start it with `-Evaluate` after the hand
   After a failed `-Force` run, start again with `-Force`.
 - It asks Windows not to sleep while it runs. Keep the laptop on mains power.
 - `-LlamaCppDir <folder>` (or `LLAMA_CPP_DIR`) makes the export step also run the two GGUF commands.
+  `scripts\setup_llama_cpp.ps1` puts a pinned llama.cpp release into `tools\llama.cpp`.
+- `-SetupOnly` installs the environment and stops (no dataset, model or key needed).
+- `scripts\overnight.ps1` in the repository root runs the data collection on the cluster and then
+  this script, as one unattended run.
 
 ## The steps, one by one
 

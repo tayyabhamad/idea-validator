@@ -136,6 +136,8 @@ def parse_fetch(raw: dict[str, Any]) -> FetchConfig:
 class Tier:
     model: str
     fallbacks: tuple[str, ...] = ()
+    temperature: bool = True  # False: requests of this tier carry no temperature (models.yaml says why)
+    reasoning: bool = True  # False: requests of this tier ask the model not to think before answering
 
     @property
     def models(self) -> list[str]:
@@ -173,7 +175,12 @@ class LLMConfig:
 def parse_llm(models: dict[str, Any], tools: dict[str, Any]) -> LLMConfig:
     try:
         tiers = {
-            str(name): Tier(model=str(row["model"]), fallbacks=tuple(str(m) for m in (row.get("fallbacks") or [])))
+            str(name): Tier(
+                model=str(row["model"]),
+                fallbacks=tuple(str(m) for m in (row.get("fallbacks") or [])),
+                temperature=row.get("temperature", True) is not False,
+                reasoning=row.get("reasoning", True) is not False,
+            )
             for name, row in models["tiers"].items()
         }
         prices = {

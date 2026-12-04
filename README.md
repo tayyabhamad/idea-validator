@@ -49,6 +49,28 @@ scripts/deploy.sh <tag>
 scripts/smoke_test.sh
 ```
 
+## The long run: data and fine-tuning
+
+Collecting the data and fine-tuning the scoring model take hours, so they are **never started
+automatically**. The project owner starts one script by hand and leaves the laptop on:
+
+```powershell
+# Checks only: the key, the cluster, Python, the GPU, llama.cpp, disk space. Starts nothing long.
+powershell -ExecutionPolicy Bypass -File scripts\overnight.ps1 -DryRun
+
+# The run itself.
+powershell -ExecutionPolicy Bypass -File scripts\overnight.ps1
+```
+
+| Step | What runs | Where |
+|---|---|---|
+| collect | `scripts/collect_data.sh`: the scouts (Hacker News, GitHub, YC), ingestion, then the snapshot `data/kb/cards.jsonl.gz` | k3d cluster in WSL |
+| fine-tune | `jobs/finetune/run_all.ps1`: label drafts (cost-capped), reserve the rows for hand-checking, split, train, merge, GGUF | laptop GPU |
+
+It continues where it stopped when started again, and writes `logs/overnight-<time>.log`.
+The model comparison is not part of it: it needs the hand-checked labels first
+([jobs/finetune/README.md](jobs/finetune/README.md)).
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). `main` is protected: pull requests, one approving review, green checks.
