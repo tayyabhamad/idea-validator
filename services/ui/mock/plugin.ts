@@ -111,12 +111,14 @@ function toolCall(agent: string, tool: string, latency_ms: number, cache_hit = f
   };
 }
 
+const SCORERS = ['demand_pain', 'competition_differentiation', 'feasibility_learning', 'risk'];
+
 function llmCall(agent: string, tokens_in: number, tokens_out: number, cost_usd: number): Step {
   return {
     wait: 500,
     event: fx.event('llm_call', agent, 'llm_call', {
       tool: null,
-      model: agent.includes('scor') || agent.includes('_') ? 'scorer-ft-v1' : 'agent-tier',
+      model: SCORERS.includes(agent) ? 'scorer-ft-v1' : 'agent-tier',
       tokens_in,
       tokens_out,
       cost_usd,
@@ -152,13 +154,12 @@ function finish(result: (run: Run) => Json): Step[] {
 }
 
 function scoring(): Step[] {
-  const scorers = ['demand_pain', 'competition_differentiation', 'feasibility_learning', 'risk'];
   return [
     state('SCORE'),
-    ...scorers.map(agentStart),
-    ...scorers.flatMap((agent, index) => [toolCall(agent, 'kb.search', 70 + index * 15, index % 2 === 0), llmCall(agent, 1100, 170, 0.002)]),
+    ...SCORERS.map(agentStart),
+    ...SCORERS.flatMap((agent, index) => [toolCall(agent, 'kb.search', 70 + index * 15, index % 2 === 0), llmCall(agent, 1100, 170, 0.002)]),
     spend(9800, 2, 0.011),
-    ...scorers.map(agentEnd),
+    ...SCORERS.map(agentEnd),
     state('VERDICT'),
     toolCall('orchestrator', 'verdict', 6),
     state('CHALLENGE'),
@@ -461,6 +462,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (scope === 'runs' && id) {
     const run = runs.get(id);
     if (!run) {
+      // A run from before this server started: its stored status, and the sample trace for its records.
+      if (method === 'GET' && action === 'trace' && storedRun(id)) return send(res, 200, fx.trace.map((record) => ({ ...record, run_id: id })));
       const stored = method === 'GET' && !action ? storedRun(id) : null;
       return stored ? send(res, 200, stored) : send(res, 404, { detail: 'run not found' });
     }

@@ -43,21 +43,32 @@ function headline(verdict: Verdict): string {
   return `${label}${stability}${score}`;
 }
 
-/** What changed between two verdicts of the same idea, as short sentences. */
-export function describeChanges(before: Verdict, after: Verdict): string[] {
-  const changes: string[] = [];
-  const from = headline(before);
-  const to = headline(after);
-  changes.push(from === to ? `Verdict unchanged: ${to}.` : `Verdict: ${from} → ${to}.`);
+/** One line of a before and after comparison. `from` equals `to` when nothing changed. */
+export interface VerdictChange {
+  label: string;
+  from: string;
+  to: string;
+}
+
+/** What changed between two verdicts of the same idea: the verdict first, then each dimension score that moved. */
+export function verdictChanges(before: Verdict, after: Verdict): VerdictChange[] {
+  const changes: VerdictChange[] = [{ label: 'Verdict', from: headline(before), to: headline(after) }];
+  if (isUndecided(before) || isUndecided(after)) return changes;
   const old = scoresByDimension(before);
   const now = scoresByDimension(after);
-  if (isUndecided(before) || isUndecided(after)) return changes;
   for (const dimension of DIMENSIONS) {
     const a = old[dimension];
     const b = now[dimension];
     if (isScored(a) && isScored(b) && a.score !== b.score) {
-      changes.push(`${dimensionLabel(dimension)}: ${formatNumber(a.score)} → ${formatNumber(b.score)}.`);
+      changes.push({ label: dimensionLabel(dimension), from: formatNumber(a.score), to: formatNumber(b.score) });
     }
   }
   return changes;
+}
+
+/** The same changes as short sentences. */
+export function describeChanges(before: Verdict, after: Verdict): string[] {
+  return verdictChanges(before, after).map((change, index) =>
+    index === 0 && change.from === change.to ? `Verdict unchanged: ${change.to}.` : `${change.label}: ${change.from} → ${change.to}.`,
+  );
 }

@@ -1,9 +1,11 @@
+import { ArrowRight, CircleAlert, GitCompareArrows } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { challenge, errorMessage, readChallengeResult, readVerdictResult, whatIf } from '../api';
 import type { ChallengeResult, DimensionScore, EvidenceItem, GoOption, RunStarted, RunStatus, Verdict } from '../api';
 import { dimensionLabel } from '../lib/labels';
-import { describeChanges, mergeEvidence } from '../lib/verdict';
+import { mergeEvidence, verdictChanges } from '../lib/verdict';
+import type { VerdictChange } from '../lib/verdict';
 import { ChallengeOutcome } from './ChallengeOutcome';
 import { RunSession } from './RunSession';
 import { VerdictCard } from './VerdictCard';
@@ -26,8 +28,32 @@ interface FollowUp {
 interface Outcome {
   kind: 'whatif' | 'challenge';
   label: string;
-  changes: string[];
+  changes: VerdictChange[];
   challenge: ChallengeResult | null;
+}
+
+/** "Competition: 2 → 3." with the two values set apart, so before and after read at a glance. */
+function ChangeLine({ change, first }: { change: VerdictChange; first: boolean }) {
+  if (first && change.from === change.to) {
+    return (
+      <li className="change">
+        Verdict unchanged: <span className="change-after">{change.to}</span>
+        <span className="visually-hidden">.</span>
+      </li>
+    );
+  }
+  return (
+    <li className="change">
+      <span className="change-label">{change.label}:</span> <span className="change-before">{change.from}</span>
+      <span className="change-arrow">
+        {' '}
+        <ArrowRight size={14} aria-hidden="true" />
+        <span className="visually-hidden">→</span>{' '}
+      </span>
+      <span className="change-after">{change.to}</span>
+      <span className="visually-hidden">.</span>
+    </li>
+  );
 }
 
 /**
@@ -82,7 +108,7 @@ export function VerdictWorkspace({ ideaId, title, verdict, evidence, onChanged }
     setOutcome({
       kind: followUp.kind,
       label: followUp.label,
-      changes: describeChanges(card.verdict, result.verdict),
+      changes: verdictChanges(card.verdict, result.verdict),
       challenge: challengeResult,
     });
     setCard({ verdict: result.verdict, evidence: mergeEvidence(card.evidence, result.evidence) });
@@ -93,12 +119,14 @@ export function VerdictWorkspace({ ideaId, title, verdict, evidence, onChanged }
     <div className="workspace">
       {error && (
         <p className="field-error" role="alert">
+          <CircleAlert size={16} />
           {error}
         </p>
       )}
       {followUp && (
         <>
-          <p className="hint">
+          <p className="followup-note">
+            <span className="chip tone-brand">{followUp.kind === 'whatif' ? 'What-if' : 'Challenge'}</span>
             {followUp.kind === 'whatif' ? 'Applying: ' : 'Challenging: '}
             {followUp.label}
           </p>
@@ -112,17 +140,18 @@ export function VerdictWorkspace({ ideaId, title, verdict, evidence, onChanged }
         </>
       )}
       {outcome && !followUp && (
-        <div className="callout" ref={outcomeRef} tabIndex={-1} role="status">
-          <p>
+        <div className="callout tone-brand outcome" ref={outcomeRef} tabIndex={-1} role="status">
+          <p className="outcome-title">
+            <GitCompareArrows size={16} aria-hidden="true" />
             <strong>
               {outcome.kind === 'whatif'
                 ? `Version ${card.verdict.version} is shown. Applied: ${outcome.label}`
                 : `The ${outcome.label} score was challenged and the verdict recomputed.`}
             </strong>
           </p>
-          <ul>
-            {outcome.changes.map((change) => (
-              <li key={change}>{change}</li>
+          <ul className="changes">
+            {outcome.changes.map((change, index) => (
+              <ChangeLine key={change.label} change={change} first={index === 0} />
             ))}
           </ul>
         </div>

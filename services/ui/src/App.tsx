@@ -1,3 +1,4 @@
+import { Compass, MapPinOff } from 'lucide-react';
 import { Link, Navigate, Route, Routes } from 'react-router';
 
 import { Layout, RequireAuth } from './components/Layout';
@@ -13,11 +14,15 @@ import { ValidatePage } from './pages/ValidatePage';
 
 function NotFound() {
   return (
-    <Empty title="Page not found.">
-      <p>
-        <Link to="/discover">Go to Discover</Link>
-      </p>
-    </Empty>
+    <div className="not-found">
+      <Empty title="Page not found." icon={<MapPinOff size={22} />}>
+        <p>The address may be mistyped, or the page has moved.</p>
+        <Link className="btn primary" to="/discover">
+          <Compass size={16} />
+          Go to Discover
+        </Link>
+      </Empty>
+    </div>
   );
 }
 

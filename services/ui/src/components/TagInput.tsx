@@ -1,3 +1,4 @@
+import { Plus, X } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 
@@ -8,6 +9,7 @@ interface TagInputProps {
   onChange: (values: string[]) => void;
   /** The noun used in button names, for example "skill". */
   itemName: string;
+  placeholder?: string;
 }
 
 const MAX_TAGS = 30;
@@ -24,7 +26,7 @@ export function addTags(values: string[], raw: string): string[] {
 }
 
 /** A list of short tags: type one and press Enter, comma or Add. Each tag has a remove button. */
-export function TagInput({ label, hint, values, onChange, itemName }: TagInputProps) {
+export function TagInput({ label, hint, values, onChange, itemName, placeholder }: TagInputProps) {
   const id = useId();
   const [draft, setDraft] = useState('');
 
@@ -60,12 +62,16 @@ export function TagInput({ label, hint, values, onChange, itemName }: TagInputPr
           onBlur={commit}
           aria-describedby={hint ? `${id}-hint` : undefined}
           autoComplete="off"
+          placeholder={placeholder}
         />
         <button type="button" onClick={commit}>
+          <Plus size={16} />
           Add {itemName}
         </button>
       </div>
-      {values.length > 0 && (
+      {values.length === 0 ? (
+        <p className="hint tags-empty">None added yet.</p>
+      ) : (
         <ul className="tags" aria-label={`${label}: ${values.length} added`}>
           {values.map((value) => (
             <li key={value} className="tag">
@@ -76,7 +82,7 @@ export function TagInput({ label, hint, values, onChange, itemName }: TagInputPr
                 aria-label={`Remove ${itemName} ${value}`}
                 onClick={() => onChange(values.filter((item) => item !== value))}
               >
-                <span aria-hidden="true">×</span>
+                <X size={13} strokeWidth={2.5} aria-hidden="true" />
               </button>
             </li>
           ))}

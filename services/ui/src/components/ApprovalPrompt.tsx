@@ -1,3 +1,5 @@
+import { CircleAlert, Telescope } from 'lucide-react';
+
 import type { ApprovalPrompt as Prompt } from '../api';
 import { formatInt, formatUsd, humanize } from '../lib/labels';
 import type { Spend } from '../lib/runSummary';
@@ -15,24 +17,32 @@ interface ApprovalPromptProps {
 /** The run is waiting for approval of a costly step: state what it is and what it costs. */
 export function ApprovalPrompt({ prompt, spend, busy = false, error, onDecide }: ApprovalPromptProps) {
   return (
-    <Dialog title="Approve this step?" role="alertdialog">
+    <Dialog
+      title="Approve this step?"
+      role="alertdialog"
+      icon={
+        <span className="icon-tile tone-warn" aria-hidden="true">
+          <Telescope size={18} />
+        </span>
+      }
+    >
       <p>{prompt.message || 'The run needs your approval before it spends more.'}</p>
-      <dl className="facts">
+      <dl className="approval-costs">
         <div>
-          <dt>Action</dt>
+          <dt className="eyebrow">Action</dt>
           <dd>{humanize(prompt.action)}</dd>
         </div>
         <div>
-          <dt>Estimated cost</dt>
+          <dt className="eyebrow">Estimated cost</dt>
           <dd>{formatUsd(prompt.estimate_cost_usd)}</dd>
         </div>
         <div>
-          <dt>Pages to fetch</dt>
+          <dt className="eyebrow">Pages to fetch</dt>
           <dd>{formatInt(prompt.estimate_pages)}</dd>
         </div>
         {spend && (
           <div>
-            <dt>Spent so far</dt>
+            <dt className="eyebrow">Spent so far</dt>
             <dd>
               {formatUsd(spend.cost_usd)}, {formatInt(spend.pages)} pages
             </dd>
@@ -42,6 +52,7 @@ export function ApprovalPrompt({ prompt, spend, busy = false, error, onDecide }:
       <p className="hint">If you decline, nothing more is spent on this step and the run continues with what it has.</p>
       {error && (
         <p className="field-error" role="alert">
+          <CircleAlert size={16} />
           {error}
         </p>
       )}

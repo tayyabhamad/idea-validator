@@ -26,12 +26,12 @@ describe('CompareTable', () => {
 
     for (const name of DIMENSIONS) expect(within(row(name)).getAllByRole('cell')).toHaveLength(2);
     const [first, second] = within(row('Competition')).getAllByRole('cell');
-    expect(first).toHaveTextContent('3 of 5 ▲ higher');
+    expect(first).toHaveTextContent('3 of 5 Higher');
     expect(first).toHaveTextContent('Confidence 70%');
     expect(second).toHaveTextContent('2 of 5');
-    expect(second).not.toHaveTextContent('higher');
+    expect(second).not.toHaveTextContent(/higher/i);
     // Equal scores are not marked on either side.
-    expect(row('Feasibility')).not.toHaveTextContent('higher');
+    expect(row('Feasibility')).not.toHaveTextContent(/higher/i);
   });
 
   it('shows each verdict as text and the overall score only where one exists', () => {
@@ -55,7 +55,7 @@ describe('CompareTable', () => {
       const [first, second] = within(row(name)).getAllByRole('cell');
       expect(first).toHaveTextContent('of 5');
       expect(second).toHaveTextContent('No score');
-      expect(first).not.toHaveTextContent('higher');
+      expect(first).not.toHaveTextContent(/higher/i);
     }
     expect(within(row('Overall score')).getAllByRole('cell')[1]).toHaveTextContent('No score');
   });

@@ -69,7 +69,7 @@ describe('VerdictWorkspace', () => {
     renderWorkspace();
     await userEvent.click(screen.getAllByRole('button', { name: /^Apply option/ })[0] as HTMLElement);
 
-    expect(await screen.findByRole('heading', { name: 'Live run: What-if' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Applying a what-if' })).toBeInTheDocument();
     for (const button of screen.getAllByRole('button', { name: /^(Apply option|Challenge the)/ })) expect(button).toBeDisabled();
   });
 

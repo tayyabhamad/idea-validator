@@ -16,8 +16,9 @@ const DONE = runStatus({
   result: { idea_id: 'idea-1', title: 'Office hours queue', verdict: borderlineGo, evidence },
 });
 
+/** The raw events, as the technical details list them. */
 function activity(): string[] {
-  return within(screen.getByRole('list', { name: 'Run activity' }))
+  return within(screen.getByRole('list', { name: 'Event log' }))
     .getAllByRole('listitem')
     .map((item) => item.textContent.replace(/^\d{1,2}:\d{2}:\d{2}(\s?[AP]M)?/, ''));
 }
@@ -50,8 +51,17 @@ describe('live run panel', () => {
       'StateorchestratorVERDICT',
     ]);
 
-    expect(screen.getByRole('heading', { name: 'Live run: Validate' })).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('RunningState: VERDICT');
+    // The same run in plain words: stages, steps and grouped calls, without tool names or model ids.
+    const feed = within(screen.getByRole('list', { name: 'Run activity' })).getAllByRole('listitem');
+    expect(feed).toHaveLength(5);
+    expect(feed[0]).toHaveTextContent('Checking your idea');
+    expect(feed[2]).toHaveTextContent('Scoring demand and pain');
+    expect(feed[3]).toHaveTextContent('Searched the knowledge base · Scored with the fine-tuned model1 answered from the cache');
+    expect(feed[4]).toHaveTextContent('Applying the verdict rules (in progress)');
+    expect(feed.map((item) => item.textContent).join(' ')).not.toMatch(/kb\.search|scorer-ft-v1/);
+
+    expect(screen.getByRole('heading', { name: 'Validating your idea' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('RunningApplying the verdict rules');
     expect(screen.getByText('Verdict', { selector: 'li' })).toHaveAttribute('aria-current', 'step');
     const facts = screen.getByText('Running agent').closest('dl') as HTMLElement;
     expect(facts).toHaveTextContent('Running agentNone');
