@@ -1,0 +1,53 @@
+# The single entry point. Traefik is the ingress controller bundled with k3s.
+#
+#   http://localhost:8081/api/...   -> gateway:8000   (the /api prefix is removed first)
+#   http://localhost:8081/...       -> ui:8080
+#
+# The gateway's own paths have no /api prefix (docs/architecture.md section 4: /auth/login,
+# /runs/{id}/events, /health), so the Middleware below strips it. If the gateway is ever
+# changed to serve under /api itself, delete the Middleware and the router.middlewares annotation.
+#
+# Server-Sent Events (GET /api/runs/{id}/events) stay open for minutes. What keeps them alive:
+#   - Traefik does not buffer responses and has no write timeout by default;
+#   - k8s/k3d/traefik-config.yaml sets the "web" entry point's readTimeout to 0s, because the
+#     60 s default has cut long-lived streams (applied by scripts/cluster_up.sh);
+#   - the gateway sends a keep-alive comment every few seconds (config/gateway.yaml), well inside
+#     the 600 s idle limit of the k3d load balancer;
+#   - the gateway Deployment has a termination grace period, so streams end cleanly on a rollout.
+# Test: curl -N http://localhost:8081/api/runs/<id>/events and leave it open past 60 seconds.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: strip-api
+spec:
+  stripPrefix:
+    prefixes:
+      - /api
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: idea-validator
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    # <namespace>-<middleware name>@kubernetescrd. It only changes paths that start with /api.
+    traefik.ingress.kubernetes.io/router.middlewares: idea-validator-strip-api@kubernetescrd
+spec:
+  ingressClassName: traefik          # check with: kubectl get ingressclass
+  rules:
+    - http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: gateway
+                port:
+                  number: 8000
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ui
+                port:
+                  number: 8080

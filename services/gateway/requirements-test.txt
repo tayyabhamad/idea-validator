@@ -1,0 +1,3 @@
+# Tests only. test_with_profile.py runs the gateway against the real profile app in-process,
+# so the profile service's dependencies have to be installed for the gateway's test run.
+-r ../profile/requirements.txt

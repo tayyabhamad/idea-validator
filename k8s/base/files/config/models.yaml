@@ -1,0 +1,24 @@
+# Hosted models, reached only through the tool layer (M5). Prices are USD per million tokens,
+# read from https://openrouter.ai/api/v1/models on 2026-12-04. The response's own cost figure
+# is used when present; these prices are the fallback.
+models_version: mdl1
+base_url: https://openrouter.ai/api/v1
+tiers:
+  agent:
+    model: anthropic/claude-haiku-5.5
+    fallbacks: [openai/gpt-6-luna]
+  judge:
+    model: anthropic/claude-haiku-5.5
+    fallbacks: [openai/gpt-6-luna]
+  bulk:
+    model: deepseek/deepseek-v4.1-flash-1017
+    fallbacks: [openai/gpt-6-luna]
+prices:
+  anthropic/claude-haiku-5.5:        {in: 0.10, out: 0.50}
+  openai/gpt-6-luna:                 {in: 0.10, out: 0.50}
+  deepseek/deepseek-v4.1-flash-1017: {in: 0.02, out: 0.20}
+# The fine-tuned scorer (M10). Cost is zero in dollars; latency is what it costs.
+scorer:
+  model: scorer-lora@v1
+  backend: hosted        # "local" once the fine-tuned model is deployed, "hosted" until then
+  fallback_tier: agent

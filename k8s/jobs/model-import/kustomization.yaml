@@ -1,0 +1,19 @@
+# The model import Job, applied on demand by scripts/import_model.sh (see job.yaml).
+# The model-store volume claim comes from the main deploy, so run scripts/deploy.sh first.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: idea-validator
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: idea-validator
+    includeSelectors: false
+
+resources:
+  - job.yaml
+
+images:
+  - name: idea-validator/model-import
+    newName: k3d-registry.localhost:5000/model-import
+    newTag: IMAGE_TAG_PLACEHOLDER      # replaced with the model tag by scripts/import_model.sh

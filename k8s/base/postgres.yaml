@@ -1,0 +1,107 @@
+# PostgreSQL: schemas app (profile), kb, analyst, ops (agentops). One replica with its own volume.
+# The password comes from the Secret iv-secrets (scripts/create_secrets.sh); it is not in this file.
+#
+# requests/limits are PROVISIONAL until measured with scripts/measure_resources.sh.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  labels:
+    app: postgres
+    iv-tier: datastore
+spec:
+  clusterIP: None              # headless: the name resolves straight to the StatefulSet pod
+  selector:
+    app: postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  labels:
+    app: postgres
+    iv-tier: datastore         # deploy.sh applies and waits for the data stores first
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999           # the "postgres" user of the official Debian image
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          image: postgres:18.7-bookworm
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: iv
+            - name: POSTGRES_DB
+              value: iv
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: iv-secrets
+                  key: POSTGRES_PASSWORD
+            # A sub-folder of the volume: the image runs as a non-root user and creates it itself.
+            - name: PGDATA
+              value: /data/pgdata
+          startupProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "iv", "-d", "iv"]
+            periodSeconds: 3
+            failureThreshold: 40
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "iv", "-d", "iv"]
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 4
+          readinessProbe:            # over TCP, so it is not ready while the first-start setup server runs
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "iv", "-d", "iv"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:                 # PROVISIONAL
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes:
+          - ReadWriteOnce            # local-path, the default StorageClass on k3s
+        resources:
+          requests:
+            storage: 2Gi

@@ -1,0 +1,22 @@
+# Budgets per run (M13). Enforced in the orchestrator (M3) and the tool layer (M5).
+# Over budget means stop and ask the user (U4), never spend silently.
+budgets_version: b1
+runs:
+  validate:  {tokens: 80000,  pages: 25, steps: 120, cost_usd: 0.05}
+  discover:  {tokens: 400000, pages: 40, steps: 600, cost_usd: 0.30}
+  challenge: {tokens: 40000,  pages: 5,  steps: 60,  cost_usd: 0.03}
+  whatif:    {tokens: 80000,  pages: 10, steps: 120, cost_usd: 0.05}
+deep_search:
+  # A deep search is an on-demand scout run when the knowledge base has too little evidence.
+  min_evidence_items: 6      # fewer than this triggers the offer
+  pages: 12                  # pages it would fetch
+  estimate_cost_usd: 0.02    # stated to the user before it runs
+  extend: {tokens: 60000, pages: 15, steps: 80, cost_usd: 0.05}
+debate:
+  max_rounds: 3
+  ideas_per_round: 5
+  max_survivors: 4
+limits:
+  agent_timeout_s: 90
+  agent_retries: 2
+  parallel_validations: 2

@@ -1,0 +1,75 @@
+# Rubric: Risk. One file per version. A change to anchors, blend or feature_score is a new file (@v2).
+dimension: risk
+version: 1
+scale: 0-5   # higher is better for the student: 5 means no legal, privacy, safety or platform concern
+question: "Is the idea free of legal, privacy, safety and platform-dependency concerns?"
+anchors:
+  0: "A legal or safety blocker: the core feature is unlawful or can seriously harm people."
+  1: "The core feature depends on sensitive personal data or breaks a platform's terms. Only a major redesign avoids a blocker."
+  2: "A significant concern: it handles other people's private data, or it depends entirely on one platform that can withdraw access."
+  3: "Manageable concerns: some personal data with consent, or one platform dependency that could be replaced."
+  4: "Minor concerns only: public data and optional integrations."
+  5: "No legal, privacy, safety or platform-dependency concern."
+# Computed in code by the risk scorer (M9) from config/risk_rules.yaml, never by a model.
+#   n_blockers           matched rules of severity "blocker" (these also fail the risk gate)
+#   n_concerns           matched rules of severity "concern"
+#   platform_dependency  matched rules in the platform category
+#   private_data         1 when a privacy rule matched, otherwise 0
+features: [n_blockers, n_concerns, platform_dependency, private_data]
+output_schema:
+  score: "number from 0 to 5"
+  confidence: "number from 0 to 1"
+  evidence_ids: "non-empty list of ids copied from the evidence supplied"
+  reason: "one sentence saying what the cited evidence shows"
+# final score = round to the nearest 0.5 of (model x model judgment + features x feature score)
+blend: {model: 0.4, features: 0.6}
+feature_score:
+  formula: >-
+    5 x sum(weight x value). Each feature is mapped to a value between 0 and 1 by straight lines
+    between the listed [feature, value] points. A feature that could not be computed is left out
+    and the remaining weights are rescaled. Caps then limit the result.
+  terms:
+    - {feature: n_concerns,          weight: 0.40, points: [[0, 1.0], [1, 0.6], [2, 0.35], [4, 0.0]]}
+    - {feature: platform_dependency, weight: 0.30, points: [[0, 1.0], [1, 0.4], [2, 0.1]]}
+    - {feature: private_data,        weight: 0.30, points: [[0, 1.0], [1, 0.3]]}
+  caps:
+    - {feature: n_blockers, above: 0, max_score: 0.5}   # a legal or safety blocker matched
+examples:
+  - level: 0
+    idea: "An app that tells users which prescription drug and dose to take from a list of symptoms."
+    evidence:
+      - {evidence_id: "hn_1200#c0", quote: "A symptom checker was pulled after it recommended a dangerous dose. Regulators treat these as medical devices."}
+    features: {n_blockers: 1, n_concerns: 1, platform_dependency: 0, private_data: 1}
+    output: {score: 0, confidence: 0.9, evidence_ids: ["hn_1200#c0"], reason: "A similar product was withdrawn for dangerous dosing advice and is regulated as a medical device."}
+  - level: 1
+    idea: "A tool that scrapes classmates' social profiles to build a contact and interests database."
+    evidence:
+      - {evidence_id: "hn_2310#c1", quote: "The platform sued a scraper that harvested profiles and banned every account involved."}
+      - {evidence_id: "hn_2344#c0", quote: "Collecting personal profiles without consent got our university project shut down by the ethics board."}
+    features: {n_blockers: 0, n_concerns: 3, platform_dependency: 1, private_data: 1}
+    output: {score: 1, confidence: 0.8, evidence_ids: ["hn_2310#c1", "hn_2344#c0"], reason: "The core feature collects personal data without consent and breaks platform terms, as both incidents show."}
+  - level: 2
+    idea: "A bot that reads a class group chat and posts a daily digest, built on one messaging platform's API."
+    evidence:
+      - {evidence_id: "hn_3402#c0", quote: "They changed the bot API pricing overnight and our digest bot stopped working."}
+      - {evidence_id: "gh_4410#c2", quote: "Users asked us to delete stored chat logs. We had no way to do it per person."}
+    features: {n_blockers: 0, n_concerns: 2, platform_dependency: 1, private_data: 1}
+    output: {score: 2, confidence: 0.7, evidence_ids: ["hn_3402#c0", "gh_4410#c2"], reason: "It stores other people's messages and depends on a single platform whose API terms changed for a similar bot."}
+  - level: 3
+    idea: "A study planner that syncs with the student's own calendar account after they grant access."
+    evidence:
+      - {evidence_id: "ph_5120#c0", quote: "PlanSync asks for calendar permission and stores only event times. Works with three calendar providers."}
+    features: {n_blockers: 0, n_concerns: 1, platform_dependency: 1, private_data: 0}
+    output: {score: 3, confidence: 0.7, evidence_ids: ["ph_5120#c0"], reason: "A similar product handles consented calendar data and supports several providers, so the dependency is replaceable."}
+  - level: 4
+    idea: "A dashboard of open government air-quality data for the city, with optional email alerts."
+    evidence:
+      - {evidence_id: "gh_6230#c0", quote: "city-air: charts from the open data portal, licensed for reuse. Email alerts are opt-in."}
+    features: {n_blockers: 0, n_concerns: 0, platform_dependency: 0, private_data: 0}
+    output: {score: 4, confidence: 0.8, evidence_ids: ["gh_6230#c0"], reason: "It uses openly licensed public data and the only personal data is an opt-in email address."}
+  - level: 5
+    idea: "An offline command-line tool that converts Markdown notes to PDF on the student's own laptop."
+    evidence:
+      - {evidence_id: "gh_7340#c0", quote: "md2pdf-lite runs locally, needs no account and sends nothing over the network."}
+    features: {n_blockers: 0, n_concerns: 0, platform_dependency: 0, private_data: 0}
+    output: {score: 5, confidence: 0.8, evidence_ids: ["gh_7340#c0"], reason: "A comparable tool runs fully offline with no accounts, no personal data and no platform to depend on."}

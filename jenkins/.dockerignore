@@ -1,0 +1,4 @@
+# The Jenkins image needs only the plugin list and the configuration file.
+*
+!plugins.txt
+!casc/

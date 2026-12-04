@@ -1,0 +1,4 @@
+# Shell scripts and the service list run inside Linux (WSL, Jenkins, CI): keep LF endings on every checkout.
+*.sh  text eol=lf
+*.txt text eol=lf
+*.py  text eol=lf

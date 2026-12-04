@@ -1,0 +1,84 @@
+# Rubric: Demand and pain. One file per version. A change to anchors, blend or feature_score is a new file (@v2).
+dimension: demand_pain
+version: 1
+scale: 0-5   # higher is better for the student
+question: "Do many independent sources show the same strong, recurring problem?"
+anchors:
+  0: "No evidence item describes this problem, or the evidence shows people are content with what they have."
+  1: "One source mentions the problem in passing. Nothing shows that it recurs or matters."
+  2: "A few mentions on a single platform, or a mild annoyance that nobody tries to solve."
+  3: "Several independent sources on at least two platforms describe the problem. Severity is moderate."
+  4: "Many independent sources describe the same recurring problem and mention workarounds, lost time or cost."
+  5: "Many independent sources on several platforms show the same strong recurring problem, people already pay or build workarounds for it, and the niche is growing."
+# Computed in code by the demand_pain scorer (M9), never by a model.
+#   n_cards       distinct cards in the retrieved evidence
+#   n_platforms   distinct platforms (source names) in the retrieved evidence
+#   n_complaints  distinct complaint cards in the retrieved evidence
+#   trend_growth  trend slope of the best matching niche (analyst)
+#   trend_score   that niche's trend label as a number: rising 1.0, flat 0.5, saturated 0.3
+features: [n_cards, n_platforms, n_complaints, trend_growth, trend_score]
+output_schema:
+  score: "number from 0 to 5"
+  confidence: "number from 0 to 1"
+  evidence_ids: "non-empty list of ids copied from the evidence supplied"
+  reason: "one sentence saying what the cited evidence shows"
+# final score = round to the nearest 0.5 of (model x model judgment + features x feature score)
+blend: {model: 0.6, features: 0.4}
+feature_score:
+  formula: >-
+    5 x sum(weight x value). Each feature is mapped to a value between 0 and 1 by straight lines
+    between the listed [feature, value] points. A feature that could not be computed is left out
+    and the remaining weights are rescaled. Caps then limit the result.
+  terms:
+    - {feature: n_cards,      weight: 0.30, points: [[0, 0.0], [2, 0.4], [5, 0.8], [8, 1.0]]}
+    - {feature: n_platforms,  weight: 0.25, points: [[0, 0.0], [1, 0.3], [2, 0.7], [3, 1.0]]}
+    - {feature: n_complaints, weight: 0.30, points: [[0, 0.0], [1, 0.3], [3, 0.7], [6, 1.0]]}
+    - {feature: trend_score,  weight: 0.15, points: [[0, 0.0], [1, 1.0]]}
+  caps: []
+examples:
+  - level: 0
+    idea: "A browser extension that recolours the scrollbar on the university portal."
+    evidence:
+      - {evidence_id: "hn_8812#c0", quote: "The portal looks fine to me. I only log in twice a term to check grades."}
+    features: {n_cards: 1, n_platforms: 1, n_complaints: 0, trend_growth: 0.0, trend_score: 0.5}
+    output: {score: 0, confidence: 0.7, evidence_ids: ["hn_8812#c0"], reason: "The only related item says users are content, so nobody describes this as a problem."}
+  - level: 1
+    idea: "An app that reminds flatmates whose turn it is to buy dish soap."
+    evidence:
+      - {evidence_id: "hn_5120#c1", quote: "We sometimes forget who buys the soap, but a sticky note on the fridge sorted it."}
+    features: {n_cards: 1, n_platforms: 1, n_complaints: 0, trend_growth: 0.0, trend_score: 0.5}
+    output: {score: 1, confidence: 0.6, evidence_ids: ["hn_5120#c1"], reason: "One passing mention, already solved with a sticky note, and no sign that it recurs."}
+  - level: 2
+    idea: "A tool that renames downloaded lecture slides by course code and week."
+    evidence:
+      - {evidence_id: "hn_7031#c0", quote: "My downloads folder is full of slides called lecture_final_v2.pdf. Mildly annoying."}
+      - {evidence_id: "hn_7044#c2", quote: "I rename slide files by hand at the end of term. Takes ten minutes."}
+    features: {n_cards: 2, n_platforms: 1, n_complaints: 1, trend_growth: 0.0, trend_score: 0.5}
+    output: {score: 2, confidence: 0.6, evidence_ids: ["hn_7031#c0", "hn_7044#c2"], reason: "Two mentions on one platform describe a mild annoyance that takes minutes to work around."}
+  - level: 3
+    idea: "A scheduler that finds a common free slot for student project groups with different timetables."
+    evidence:
+      - {evidence_id: "hn_6610#c0", quote: "Finding a meeting time for five people with different timetables takes a day of messages."}
+      - {evidence_id: "gh_2231#c1", quote: "Feature request: import university timetables so the group view shows who is free."}
+      - {evidence_id: "ph_9140#c0", quote: "Reviewers ask for timetable import. Polls in the group chat keep getting ignored."}
+    features: {n_cards: 3, n_platforms: 3, n_complaints: 2, trend_growth: 0.02, trend_score: 0.5}
+    output: {score: 3, confidence: 0.7, evidence_ids: ["hn_6610#c0", "gh_2231#c1", "ph_9140#c0"], reason: "Three independent sources on three platforms describe the same scheduling problem at moderate severity."}
+  - level: 4
+    idea: "A tool that turns a long GitHub issue thread into a short status summary for maintainers."
+    evidence:
+      - {evidence_id: "gh_4410#c0", quote: "This issue has 240 comments. Can someone summarise where we are? I lose an hour every time."}
+      - {evidence_id: "hn_9902#c3", quote: "As a maintainer I keep a private doc summarising long threads because nobody reads them."}
+      - {evidence_id: "gh_4588#c2", quote: "We pin a manual summary comment and it goes stale within a week."}
+      - {evidence_id: "hn_9917#c0", quote: "Triage of long issues is the part of open source that burns me out."}
+    features: {n_cards: 4, n_platforms: 2, n_complaints: 4, trend_growth: 0.05, trend_score: 0.5}
+    output: {score: 4, confidence: 0.8, evidence_ids: ["gh_4410#c0", "hn_9902#c3", "gh_4588#c2"], reason: "Several maintainers report the same recurring cost and keep manual summaries as a workaround."}
+  - level: 5
+    idea: "An invoice chaser that follows up a freelancer's unpaid invoices automatically."
+    evidence:
+      - {evidence_id: "hn_3301#c0", quote: "A third of my invoices are paid late. I spend every Friday writing reminder emails."}
+      - {evidence_id: "ph_1207#c1", quote: "I pay for two tools and still chase clients by hand. Would switch for automatic follow-ups."}
+      - {evidence_id: "gh_7720#c0", quote: "I wrote a cron script that emails overdue clients because nothing did it properly."}
+      - {evidence_id: "yc_0412#c0", quote: "Late payment is the top complaint in our freelancer interviews, ahead of finding work."}
+      - {evidence_id: "hn_3377#c2", quote: "Lost a month of income last year to a client who ignored three reminders."}
+    features: {n_cards: 5, n_platforms: 4, n_complaints: 4, trend_growth: 0.21, trend_score: 1.0}
+    output: {score: 5, confidence: 0.9, evidence_ids: ["hn_3301#c0", "ph_1207#c1", "gh_7720#c0", "yc_0412#c0"], reason: "Sources on four platforms show the same costly recurring problem, with paid tools and home-made workarounds, in a rising niche."}

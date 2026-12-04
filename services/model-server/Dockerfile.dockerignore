@@ -1,0 +1,5 @@
+# BuildKit uses this file instead of the repository's .dockerignore when it builds
+# services/model-server/Dockerfile. The image needs exactly one file from the repository,
+# so nothing else is sent to the builder: no source code, no .env, no model weights.
+*
+!services/model-server/entrypoint.sh

@@ -1,0 +1,94 @@
+# M1 Web UI: static React build served on port 8080. Talks to the gateway only, through the
+# browser: the Ingress sends /api to the gateway and everything else here.
+#
+# requests/limits are PROVISIONAL starting values. Replace them with what
+# scripts/measure_resources.sh records (kubectl top).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ui
+  labels:
+    app: ui
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app: ui
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: ui
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true         # the image must declare a numeric non-root USER; the uid is the image's choice
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: ui
+          image: idea-validator/ui:IMAGE_TAG_PLACEHOLDER   # registry and tag come from the overlay and deploy.sh
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            # Written into /config.js when the container starts. A path, not a host: the browser
+            # calls the same origin and the Ingress routes /api to the gateway.
+            - name: API_BASE_URL
+              value: /api
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:                 # PROVISIONAL
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ui
+  labels:
+    app: ui
+spec:
+  selector:
+    app: ui
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

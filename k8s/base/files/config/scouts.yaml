@@ -1,0 +1,105 @@
+# Scouts (M4): what each source collects and how hard it may work. Endpoints, limits and field
+# mappings follow docs/research/02-data-sources.md. Every request goes through the tool layer
+# (POST tools/fetch), which holds the allow-list, the tokens and the per-domain rate limits.
+scouts_version: s1
+
+run:
+  months: 24                 # complete months collected, plus the current month so far
+  batch_size: 200            # raw items per POST kb/raw
+  source_timeout_s: 1800     # one source may run this long in the CronJob, then it is stopped and reported
+  max_consecutive_errors: 3  # a source stops after this many failed requests in a row
+  ingest: true               # call kb/ingest/run when the sources have finished
+
+on_demand:                   # POST /scout with a query: a short search about one idea
+  sources: [hn, github]
+  max_pages: 6               # total tool fetches when the caller gives no number
+  months: 24
+  source_timeout_s: 60
+
+tools:
+  timeout_s: 60              # longer than the tool layer's own worst case (timeout plus back-off)
+  retries: 1
+  rate_limit_wait_s: 3       # the tool layer answered rate_limited: wait, then try again
+  rate_limit_retries: 4
+
+kb:
+  timeout_s: 60
+  retries: 1
+  ingest_timeout_s: 900
+
+# Hosts that many products share. A link to one of them is not a product website.
+shared_hosts:
+  - github.com
+  - gitlab.com
+  - bitbucket.org
+  - news.ycombinator.com
+  - ycombinator.com
+  - producthunt.com
+  - youtube.com
+  - youtu.be
+  - twitter.com
+  - x.com
+  - medium.com
+  - substack.com
+  - dev.to
+  - reddit.com
+  - apps.apple.com
+  - play.google.com
+  - chromewebstore.google.com
+  - chrome.google.com
+  - addons.mozilla.org
+  - marketplace.visualstudio.com
+  - docs.google.com
+  - npmjs.com
+  - pypi.org
+  - crates.io
+  - huggingface.co
+  - arxiv.org
+  - wikipedia.org
+  - linkedin.com
+  - notion.site
+
+sources:
+  hn:
+    base_url: https://hn.algolia.com/api/v1
+    max_pages: 200           # tool fetches per run of this source
+    delay_s: 1.0             # pause between requests that were not served from the cache
+    max_bytes: 3000000
+    hits_per_page: 100
+    show_min_points: 20      # Show HN posts with at least this many points (140 to 270 a month)
+    show_pages_per_month: 2
+    launch_min_points: 1     # Launch HN posts (about 9 a month)
+    complaint_phrases: ['"I wish there was"', '"alternative to"', '"is there a tool"']
+    complaint_hits_per_page: 50
+    min_comment_chars: 80    # shorter comments carry no usable complaint
+    max_text_chars: 4000
+  github:
+    base_url: https://api.github.com
+    max_pages: 120
+    delay_s: 2.5             # search bucket: 30 requests a minute with a token
+    max_bytes: 4000000
+    min_stars: 50
+    per_page: 100            # top repositories of each month by stars; results past 1,000 are never requested
+    repo_pages_per_month: 1
+    issue_queries:           # feature requests, as complaint items
+      - 'is:issue label:enhancement reactions:>=5'
+      - 'is:issue label:"feature request" reactions:>=3'
+    issues_per_page: 50
+    on_demand_min_stars: 5
+    max_text_chars: 3000
+  yc:
+    base_url: https://yc-oss.github.io/api
+    max_pages: 12
+    delay_s: 1.0
+    max_bytes: 5000000
+    seasons: [winter, spring, summer, fall]
+    max_text_chars: 4000
+  producthunt:
+    url: https://api.producthunt.com/v2/api/graphql
+    token_host: api.producthunt.com   # the source runs only when tools/sources reports a token for this host
+    max_pages: 60
+    delay_s: 2.0
+    max_bytes: 2000000
+    page_size: 20
+    pages_per_month: 2
+    max_text_chars: 3000

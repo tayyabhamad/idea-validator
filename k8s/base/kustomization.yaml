@@ -1,0 +1,90 @@
+# Base: everything that is the same on every cluster. Render with an overlay:
+#   kubectl kustomize k8s/overlays/local
+# Deploy with: bash scripts/deploy.sh <commit-sha>
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: idea-validator
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: idea-validator
+    includeSelectors: false
+
+resources:
+  - namespace.yaml
+  # ConfigMaps iv-config, iv-rubrics, iv-prompts, generated from the repository's config/,
+  # rubrics/ and prompts/ folders (mirrored into files/ by scripts/sync_config.py).
+  - files
+  # data stores (StatefulSets with PersistentVolumeClaims)
+  - postgres.yaml
+  - redis.yaml
+  - qdrant.yaml
+  # services (a Deployment and a Service each), in the order of scripts/services.txt
+  - ui.yaml
+  - gateway.yaml          # also the HorizontalPodAutoscaler
+  - profile.yaml
+  - orchestrator.yaml
+  - scouts.yaml
+  - tools.yaml
+  - kb.yaml
+  - analyst.yaml
+  - ideation.yaml
+  - validators.yaml
+  - scorer.yaml
+  - model-server.yaml     # also the model-store volume claim
+  - verdict.yaml
+  - critic.yaml
+  - agentops.yaml         # also the trace volume claim
+  # scheduled work, entry point, network rules
+  - cronjobs.yaml
+  - ingress.yaml
+  - networkpolicy.yaml
+
+generatorOptions:
+  disableNameSuffixHash: true   # stable names; see files/kustomization.yaml
+
+# Non-secret settings, read by every Python workload with `envFrom`. The names are exactly the
+# variables in libs/common/ivcommon/settings.py. Secrets (API keys, JWT_SECRET, DATABASE_URL with
+# the database password) are NOT here: they are in the Secret iv-secrets, which
+# scripts/create_secrets.sh creates from the local .env file.
+configMapGenerator:
+  - name: iv-env
+    literals:
+      - GATEWAY_URL=http://gateway:8000
+      - PROFILE_URL=http://profile:8000
+      - ORCHESTRATOR_URL=http://orchestrator:8000
+      - SCOUTS_URL=http://scouts:8000
+      - TOOLS_URL=http://tools:8000
+      - KB_URL=http://kb:8000
+      - ANALYST_URL=http://analyst:8000
+      - IDEATION_URL=http://ideation:8000
+      - VALIDATORS_URL=http://validators:8000
+      - SCORER_URL=http://scorer:8000
+      - VERDICT_URL=http://verdict:8000
+      - CRITIC_URL=http://critic:8000
+      - AGENTOPS_URL=http://agentops:8000
+      - MODEL_SERVER_URL=http://model-server:8080
+      - REDIS_URL=redis://redis:6379/0
+      - QDRANT_URL=http://qdrant:6333
+      - CONFIG_DIR=/config
+      - RUBRICS_DIR=/rubrics
+      - PROMPTS_DIR=/prompts
+      - TRACE_DIR=/data/traces
+      - RUBRICS_VERSION=r1
+      - PROMPTS_VERSION=p1
+      - LOG_LEVEL=INFO
+      # Shown as the API version of every service. deploy.sh replaces the placeholder with the commit SHA.
+      - IMAGE_TAG=IMAGE_TAG_PLACEHOLDER
+
+# The three file ConfigMaps use safe key names (a key cannot contain "@" or "/"). These generated
+# patches map each key back to its real file name, for every workload labelled iv-files=mounted.
+patches:
+  - path: files/mounts-deployment.yaml
+    target:
+      kind: Deployment
+      labelSelector: iv-files=mounted
+  - path: files/mounts-cronjob.yaml
+    target:
+      kind: CronJob
+      labelSelector: iv-files=mounted

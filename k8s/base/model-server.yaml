@@ -1,0 +1,121 @@
+# M10 model-server: llama.cpp serving the fine-tuned scorer (GGUF) on port 8080. Only the scorer calls it.
+#
+# The model file is NOT in the image and is never downloaded by the pod (the namespace has no
+# internet egress). scripts/import_model.sh copies it onto the model-store volume with the Job in
+# k8s/jobs/model-import, then starts this Deployment.
+#
+# requests/limits are PROVISIONAL until measured with scripts/measure_resources.sh.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: model-store
+  labels:
+    app: model-server
+spec:
+  accessModes:
+    - ReadWriteOnce                # local-path, the default StorageClass on k3s
+  resources:
+    requests:
+      storage: 4Gi                 # a 1.5B model at Q4_K_M is about 1.1 GB, a 3B model about 2 GB
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: model-server
+  labels:
+    app: model-server
+spec:
+  # No `replicas` here on purpose. scripts/deploy.sh keeps this at 0 until a model has been
+  # imported, and scripts/import_model.sh sets it to 1. Without the scripts:
+  #   kubectl -n idea-validator scale deployment/model-server --replicas=1
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app: model-server
+  strategy:
+    type: Recreate                 # two copies of a 1 to 2 GB model must never run side by side
+  template:
+    metadata:
+      labels:
+        app: model-server
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: model-server
+          image: idea-validator/model-server:IMAGE_TAG_PLACEHOLDER   # registry and tag come from the overlay and deploy.sh
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: MODEL_PATH           # written by the import Job
+              value: /models/scorer.gguf
+            - name: MODEL_ALIAS          # the name in config/models.yaml (scorer.model)
+              value: scorer-lora@v1
+            - name: LLAMA_CTX_SIZE
+              value: "4096"
+            - name: LLAMA_THREADS        # keep equal to the CPU limit below
+              value: "4"
+          # llama.cpp has no /ready: /health answers 503 while the model loads and 200 once it can
+          # serve, so the same path is right for all three probes.
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60         # up to five minutes to load the model
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:                     # PROVISIONAL (file size plus context; see docs/research/01-fine-tuning.md)
+            requests:
+              cpu: 500m
+              memory: 2Gi
+            limits:
+              cpu: "4"
+              memory: 3Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: models
+              mountPath: /models
+              readOnly: true
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: model-store
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: model-server
+  labels:
+    app: model-server
+spec:
+  selector:
+    app: model-server
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

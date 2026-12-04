@@ -1,0 +1,32 @@
+# The local cluster: k3d v5.9.0 running k3s v1.35.11 in Docker, one node.
+# Created by scripts/cluster_up.sh:
+#   k3d registry create registry.localhost --port 5000
+#   k3d cluster create --config k8s/k3d/cluster.yaml
+#
+# What comes with k3s and is used by this project without any extra install:
+#   Traefik (Ingress), metrics-server (kubectl top, the HPA), the local-path StorageClass (PVCs),
+#   and a NetworkPolicy controller.
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: idea                         # node container: k3d-idea-server-0, load balancer: k3d-idea-serverlb
+servers: 1
+agents: 0
+image: rancher/k3s:v1.35.11-k3s1     # kubectl 1.34 to 1.36 works with it
+kubeAPI:
+  hostIP: "127.0.0.1"
+  hostPort: "6550"
+ports:
+  - port: 8081:80                    # http://localhost:8081 -> Traefik "web" entry point -> the Ingress
+    nodeFilters:
+      - loadbalancer
+registries:
+  use:
+    - k3d-registry.localhost:5000    # push as localhost:5000/<name>:<tag>, pull as k3d-registry.localhost:5000/<name>:<tag>
+options:
+  k3d:
+    wait: true
+    timeout: "180s"
+  kubeconfig:
+    updateDefaultKubeconfig: true
+    switchCurrentContext: true

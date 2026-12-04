@@ -1,0 +1,113 @@
+# Network rules for the namespace. Policies add up: a pod may do whatever any policy that
+# selects it allows. k3s enforces them with its built-in controller (no extra install).
+#
+#   1. default-deny-egress         nothing leaves a pod unless a rule below allows it
+#   2. allow-dns                   every pod may ask CoreDNS
+#   3. allow-same-namespace        every pod may call the project's own pods
+#   4. allow-internet-tool-layer   ONLY pods labelled app=tool-layer (the tools Deployment) may
+#                                  reach the internet, on ports 80 and 443
+#   5. allow-entrypoints-ingress   ui and gateway accept traffic from the ingress controller
+#                                  (Traefik, in kube-system) and from the project's own pods only
+#
+# Consequences: hosted-model calls and web fetches go through the tools service; CronJobs and
+# Jobs have no internet either; the model file cannot be downloaded by model-server.
+# Any pod created with the label app=tool-layer gets internet access, so that label is reserved.
+# Kubelet probes are not affected: traffic between a pod and its own node is always allowed.
+# Demonstration: scripts/netpol_test.sh
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-egress
+spec:
+  podSelector: {}                    # every pod in the namespace
+  policyTypes:
+    - Egress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:               # same list item as namespaceSelector: both must match
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-same-namespace
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector: {}            # all pods in this namespace
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-internet-tool-layer
+spec:
+  podSelector:
+    matchLabels:
+      app: tool-layer
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:                  # private ranges stay closed: internet only
+              - 10.0.0.0/8           # k3s pods 10.42/16 and services 10.43/16
+              - 172.16.0.0/12        # Docker and WSL networks
+              - 192.168.0.0/16       # home network
+              - 169.254.0.0/16       # link-local
+              - 100.64.0.0/10        # carrier-grade NAT range
+      ports:
+        - protocol: TCP
+          port: 443
+        - protocol: TCP
+          port: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-entrypoints-ingress
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values:
+          - ui
+          - gateway
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:         # the ingress controller ...
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+        - podSelector: {}            # ... or any pod of this namespace (evaluation Job, load test)
+      ports:
+        - protocol: TCP
+          port: 8000                 # gateway
+        - protocol: TCP
+          port: 8080                 # ui

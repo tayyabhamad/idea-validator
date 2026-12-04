@@ -1,0 +1,68 @@
+# The evaluation run (verdict quality against the labelled set). It drives the system through
+# the gateway, like a user, so it needs no secrets and no internet.
+#
+# Not part of the normal deploy: a Job runs once and its pod template cannot be changed, so it
+# is deleted and created again for every run.
+#   bash scripts/check_eval.sh --apply <commit-sha>     run it, wait, compare with the baseline
+# Jenkins does the same in its nightly stage.
+#
+# Contract with jobs/evaluation (iv_evaluation/run.py): with --exit-zero the container exits 0
+# when the run finished, whatever the numbers are, and its last line on stdout is
+# `EVAL_RESULT {"metrics": {...}, "passed": true|false}`. scripts/check_eval.sh reads that line
+# and compares it with eval/results/baseline.json (scripts/compare_baseline.py).
+#
+# requests/limits are PROVISIONAL until measured with scripts/measure_resources.sh.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: evaluation
+  labels:
+    app: evaluation
+spec:
+  backoffLimit: 0                    # a failed evaluation is a result, not something to retry
+  activeDeadlineSeconds: 2700        # 45 minutes
+  template:
+    metadata:
+      labels:
+        app: evaluation
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: evaluation
+          image: idea-validator/evaluation:IMAGE_TAG_PLACEHOLDER
+          imagePullPolicy: IfNotPresent
+          # Stated in full, so the Job does not depend on the image's default command.
+          # --out: the result file goes to /tmp, which every user may write; the numbers that
+          # matter are on stdout.
+          command: ["python", "-m", "iv_evaluation.run"]
+          args: ["--exit-zero", "--out", "/tmp/eval-results"]
+          envFrom:
+            - configMapRef:
+                name: iv-env           # GATEWAY_URL: the run goes through the gateway
+          resources:                   # PROVISIONAL
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: iv-config

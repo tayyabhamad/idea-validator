@@ -1,0 +1,60 @@
+# Tool layer (M5): the only module that reaches the internet. Limits per domain follow
+# docs/research/02-data-sources.md section 8. Tokens are read from environment variables only.
+tools_version: t1
+# Sent on every outgoing request. No personal details.
+user_agent: idea-validator-coursework/0.1
+
+fetch:
+  timeout_s: 15            # whole response
+  connect_timeout_s: 5
+  max_bytes: 5000000       # hard cap; a request may ask for less with max_bytes
+  max_text_chars: 200000   # forwarded text is cut after sanitising
+  retries: 2               # extra attempts on 429 and 5xx
+  backoff_base_s: 1.0      # doubles each attempt, plus 0 to 30 percent jitter
+  backoff_max_s: 10        # a longer wait (Retry-After, rate-limit reset) ends the attempt instead
+  robots_ttl_s: 86400      # how long a parsed robots.txt is reused
+  robots_error_ttl_s: 300  # an unreachable robots.txt means "disallow" for this long, then it is re-read
+
+# Allow-list. A host that is not listed is refused with reason domain_not_allowed.
+# rate: at most `requests` in each window of `per_s` seconds, counted in Redis.
+# methods defaults to [GET]. cache_ttl_s 0 turns the response cache off for the host.
+domains:
+  hn.algolia.com:
+    rate: {requests: 1, per_s: 1}
+    cache_ttl_s: 21600
+  hacker-news.firebaseio.com:
+    rate: {requests: 2, per_s: 1}
+    cache_ttl_s: 3600
+  api.github.com:
+    rate: {requests: 1, per_s: 2.5}               # search bucket: 30 per minute with a token
+    rate_without_token: {requests: 1, per_s: 7}   # 10 per minute without one
+    cache_ttl_s: 21600
+    auth_env: GITHUB_TOKEN
+    headers: {Accept: application/vnd.github+json}
+  yc-oss.github.io:
+    rate: {requests: 1, per_s: 1}
+    cache_ttl_s: 86400
+  api.producthunt.com:
+    methods: [GET, POST]                          # GraphQL
+    rate: {requests: 1, per_s: 2}
+    cache_ttl_s: 21600
+    auth_env: PRODUCTHUNT_TOKEN
+  api.stackexchange.com:
+    rate: {requests: 1, per_s: 1}
+    cache_ttl_s: 86400
+  wikimedia.org:
+    rate: {requests: 1, per_s: 1}
+    cache_ttl_s: 86400
+
+llm:
+  key_env: OPENROUTER_API_KEY
+  timeout_s: 40
+  retries: 1               # extra attempts on 408, 429 and 5xx (also when they arrive inside a 200 body)
+  backoff_base_s: 1.0
+  backoff_max_s: 5
+  strict_schema: true      # json_schema is sent with strict: true
+  cache_ttl_s: 86400       # identical requests at temperature 0 are answered from Redis; 0 turns it off
+  title: idea-validator    # X-Title attribution header
+
+budget:
+  ttl_s: 604800            # budget:<run_id> hashes expire a week after their last write

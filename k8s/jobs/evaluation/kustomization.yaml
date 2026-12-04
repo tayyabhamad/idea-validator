@@ -1,0 +1,19 @@
+# The evaluation Job, applied on demand (see job.yaml). The ConfigMaps it reads (iv-env,
+# iv-config) are created by the main deploy, so run scripts/deploy.sh first.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: idea-validator
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: idea-validator
+    includeSelectors: false
+
+resources:
+  - job.yaml
+
+images:
+  - name: idea-validator/evaluation
+    newName: k3d-registry.localhost:5000/evaluation
+    newTag: IMAGE_TAG_PLACEHOLDER      # replaced with the commit SHA by scripts/check_eval.sh

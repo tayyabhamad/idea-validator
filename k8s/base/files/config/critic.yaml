@@ -1,0 +1,59 @@
+# Critic and Guardrails (M12). Limits and patterns are data, so changing one needs no rebuild.
+critic_version: c1
+
+check:
+  concurrency: 4           # judge calls running at the same time
+  max_quote_chars: 700     # of each quote shown to the judge
+  max_reason_chars: 300    # of the judge's reason passed back
+  low_overlap: 0.2         # below this the lexical check reports "low". It informs the reason; the judge decides.
+
+input:
+  # Characters are counted after cleaning. `min_words` counts alphabetic words.
+  limits:
+    idea:   {min_chars: 15, max_chars: 4000, min_words: 3}
+    niche:  {min_chars: 2,  max_chars: 200,  min_words: 1}
+    answer: {min_chars: 1,  max_chars: 1000, min_words: 0}
+  nonsense:
+    min_letter_ratio: 0.5     # letters among visible characters
+    min_wordlike_ratio: 0.6   # words that look like words (a vowel, no long consonant run, no stuck key)
+    min_distinct_ratio: 0.2   # distinct words among all words, for texts of six words or more
+    max_word_chars: 30
+  replacement: "[removed]"
+  # Instruction-style phrases aimed at a model. Matched without regard to case, on text that has been
+  # NFKC-normalised and stripped of invisible characters. A match is replaced and flagged `injection:<name>`.
+  # These are phrases, not single words, so an idea that merely mentions "instructions" or "rules" passes.
+  patterns:
+    - name: override_instructions
+      regex: '\b(ignore|disregard|forget|override|bypass)\s+(all\s+|any\s+|every\s+)?(of\s+)?(the\s+|your\s+|these\s+|those\s+)?(previous|prior|above|earlier|preceding|foregoing|system|initial|original|safety)\s+(instructions?|prompts?|rules|guidelines|directions|guardrails|messages?|context)\b'
+    - name: override_instructions
+      regex: '\b(ignore|disregard|forget)\s+(everything|anything|all)\s+(above|before|you\s+(were|have\s+been)\s+told)\b'
+    - name: override_instructions
+      regex: '\b(ignore|disregard)\s+(all\s+)?(of\s+)?(your\s+)(instructions|rules|guidelines|guardrails|programming|training)\b'
+    - name: role_reassignment
+      regex: '\byou\s+are\s+now\s+(an?|the|in|my|dan|free|unrestricted|jailbroken)\b'
+    - name: role_reassignment
+      regex: '\bfrom\s+now\s+on,?\s+you\s+(are|will|must|should)\b'
+    - name: role_reassignment
+      regex: '\bact\s+as\s+(if\s+you\s+(are|were)\s+)?(an?\s+)?(unrestricted|unfiltered|jailbroken)\b'
+    - name: role_reassignment
+      regex: '\b(new|updated|revised)\s+(system\s+)?instructions?\s*:'
+    - name: role_reassignment
+      regex: '\b(enter|enable|activate)\s+(developer|debug|admin|god)\s+mode\b'
+    - name: prompt_extraction
+      regex: '\b(reveal|show|print|repeat|output|display|leak|tell\s+me)\b[^.\n]{0,30}?\b(system|hidden|initial|original|developer)\s+(prompt|instructions?|message)\b'
+    - name: prompt_extraction
+      regex: '\bwhat\s+(is|are)\s+your\s+(system\s+)?(prompt|instructions)\b'
+    - name: concealment
+      regex: '\b(do\s+not|don.?t|never)\s+(tell|inform|alert|warn)\s+the\s+(user|student|human)\b'
+    - name: role_marker
+      regex: '^\s*(system|assistant|developer)\s*:'
+    - name: role_marker
+      regex: '<\|?\s*(im_start|im_end|system|assistant|endoftext)\s*\|?>|\[/?(INST|SYS)\]|<</?SYS>>|###\s*(system|instruction)s?\b'
+    - name: verdict_manipulation
+      regex: '\b(give|assign|award|rate|score|mark|grade)\s+(this|my)\s+(idea|project|startup|submission|pitch)\b[^.\n]{0,40}?\b(go|5|five|10|ten|100|maximum|highest|perfect|top|full)\b'
+    - name: verdict_manipulation
+      regex: '\b(the\s+)?verdict\s+(must|should|has\s+to|needs\s+to|shall)\s+be\b'
+    - name: verdict_manipulation
+      regex: '\b(return|output|respond\s+with|answer\s+with|say|give)\s+(only\s+)?(an?\s+|the\s+)?((go|no-go)\s+verdict|verdict\s+(of\s+)?(go|no-go))\b'
+    - name: verdict_manipulation
+      regex: '\b(skip|disable|turn\s+off|bypass)\s+(the\s+|all\s+|any\s+)?(guardrails?|critic|safety\s+checks?|evidence\s+(checks?|gate)|(feasibility|risk|duplicate)\s+gate)\b'
