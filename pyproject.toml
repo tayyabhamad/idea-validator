@@ -1,0 +1,32 @@
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["services", "libs", "eval", "jobs"]
+addopts = "-q --import-mode=importlib"
+pythonpath = [
+  "libs/common",
+  "services/gateway/src", "services/profile/src", "services/orchestrator/src",
+  "services/scouts/src", "services/tools/src", "services/kb/src", "services/analyst/src",
+  "services/ideation/src", "services/validators/src", "services/scorer/src",
+  "services/verdict/src", "services/critic/src", "services/agentops/src",
+  "jobs/evaluation/src", "jobs/finetune/src",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["services/ui", "jobs/finetune/output"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501", "B008"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["ivcommon"]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+explicit_package_bases = true
+namespace_packages = true
+warn_unused_ignores = false
+mypy_path = "libs/common:services/gateway/src:services/profile/src:services/orchestrator/src:services/scouts/src:services/tools/src:services/kb/src:services/analyst/src:services/ideation/src:services/validators/src:services/scorer/src:services/verdict/src:services/critic/src:services/agentops/src:jobs/evaluation/src:jobs/finetune/src"

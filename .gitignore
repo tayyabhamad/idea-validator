@@ -1,0 +1,30 @@
+# secrets and local settings: never commit
+.env
+.env.*
+!.env.example
+*.pem
+kubeconfig*
+# python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+# node
+node_modules/
+dist/
+# model weights and large data: published as release assets, not in git
+*.gguf
+*.safetensors
+*.bin
+jobs/finetune/output/
+jobs/finetune/.cache/
+# runtime data
+data/
+traces/
+*.log
+.DS_Store
+Thumbs.db

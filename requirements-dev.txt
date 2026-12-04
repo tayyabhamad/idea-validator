@@ -1,0 +1,15 @@
+fastapi==0.165.1
+pydantic==2.14.4
+httpx==0.29.0
+uvicorn==0.55.0
+redis==8.2.0
+prometheus-client==0.26.0
+pyyaml==6.0.4
+pytest==9.2.0
+pytest-asyncio==1.5.0
+respx==0.23.1
+ruff==0.17.6
+mypy==2.4.1
+types-PyYAML==6.0.12.20261122
+# FastAPI 0.165.1 breaks with opentelemetry-api 1.46 (keyword-only get_logger). Keep this pin.
+opentelemetry-api==1.45.3

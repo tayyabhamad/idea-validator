@@ -1,0 +1,50 @@
+# Verdict Engine rules (M11). Mounted from a ConfigMap at /config/verdict.yaml.
+# Changing any value here is a rule change: bump the version and re-run the evaluation.
+engine_version: m11@v1
+weights_version: w1
+
+# Weights per goal. Each row adds to 100 (Description 5.3). Order of dimensions is fixed.
+weights:
+  startup:        {demand_pain: 25, competition: 20, differentiation: 20, feasibility: 15, risk: 15, learning: 5}
+  portfolio:      {demand_pain: 15, competition: 15, differentiation: 15, feasibility: 25, risk: 10, learning: 20}
+  course_project: {demand_pain: 10, competition: 10, differentiation: 15, feasibility: 35, risk: 10, learning: 20}
+
+thresholds:
+  T_go: 70     # GO needs at least this score
+  T_no: 50     # below this is NO-GO
+  floor: 1.5   # no score on the first five dimensions may be below this for a GO
+
+confidence:
+  min: 0.5            # below this the engine abstains: INSUFFICIENT_EVIDENCE
+  mean_weight: 0.7    # 0.7 x mean dimension confidence
+  sources_weight: 0.3 # + 0.3 x min(1, sources / sources_full)
+  sources_full: 5
+
+evidence_gate:
+  min_sources: 3
+  min_platforms: 2
+
+duplicate_gate:
+  differentiation_min: 3   # a same-user clone is tolerated only at or above this
+
+sensitivity:
+  weight_delta: 0.2   # each weight moved up and down by 20 percent
+  score_delta: 1.0    # least confident score moved by one point
+
+challenge:
+  score_step: 0.5        # per objection the critic accepts
+  score_max: 1.0         # at most this much off one dimension
+  confidence_step: 0.1
+
+what_if:
+  step: 0.5
+  max_options: 3
+
+# Short, concrete suggestions shown beside a what-would-make-GO option.
+hints:
+  demand_pain: "target a user group whose complaints appear in more sources"
+  competition: "narrow to a less crowded segment"
+  differentiation: "build around a gap that existing products leave open"
+  feasibility: "cut scope to the core feature, or add hours or a teammate"
+  risk: "remove the feature that depends on private data or one platform"
+  learning: "pick a stack that includes a skill you want to learn"
