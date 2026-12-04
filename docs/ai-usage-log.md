@@ -1,0 +1,20 @@
+# AI usage log
+
+Every use of an AI tool on this project is recorded here: what was asked for, what was produced or
+changed, and why. Add a row in the same pull request as the work it describes.
+
+| Date | Tool | Asked for | Produced or changed | Why | Checked by |
+|---|---|---|---|---|---|
+| 2026-12-04 | Claude Code | Read the project brief and guide; research data sources, fine-tuning, retrieval and the platform against primary sources | `docs/RESEARCH.md`, `docs/research/00` to `04` (each claim with its source, plus a list of unverified items) | Choose the stack and find the terms, limits and version traps before building | Pending review |
+| 2026-12-04 | Claude Code | Design the module contract | `docs/architecture.md`, `libs/common/ivcommon/` (schemas, app factory, tracing, HTTP and model helpers), `config/*.yaml`, `CONTRIBUTING.md` | One definition of every request, response and rule so modules can be built in parallel | Pending review |
+| 2026-12-04 | Claude Code | Build the Verdict Engine (M11) with unit tests | `services/verdict/` (gates, score, confidence, sensitivity, what-if, challenge; 59 tests) | Core marked component; must be deterministic and testable | Pending review |
+| 2026-12-04 | Claude Code | Record design decisions | `docs/decisions/0001` to `0005` | Required decision records; written from the research notes | Pending review |
+| 2026-12-04 | Claude Code (parallel sub-agents) | Build the remaining services, the web UI, the Kubernetes, CI and Jenkins files, and the fine-tuning and evaluation jobs from the contract | `services/*`, `jobs/*`, `eval/*`, `k8s/`, `.github/`, `Jenkinsfile`, `jenkins/`, `scripts/`, `rubrics/`, `prompts/` | Deadline; each builder owned separate directories and had to pass pytest, ruff and mypy | Pending review |
+
+Notes
+
+- Prompts and rubrics used by the running system are versioned files under `prompts/` and `rubrics/`,
+  and the registry endpoint of the AgenticOps service lists each with a content hash.
+- Labels in the fine-tuning set are drafted by a hosted model and then checked by a person. Rows a person
+  checked are marked `checked: true` with the reviewer recorded; only those rows form the test set.
+- Human verdicts in `eval/labelled/` are written by team members, never by a model.

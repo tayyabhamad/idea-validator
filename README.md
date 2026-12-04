@@ -1,0 +1,55 @@
+# Idea Validator
+
+A student saves a profile, asks for project ideas or submits their own, and gets a verdict card:
+**GO**, **PIVOT**, **NO-GO** or **INSUFFICIENT EVIDENCE**, with the evidence behind every score.
+
+Agents gather and score evidence. A rule-based engine, not a model, decides the verdict.
+
+## How it fits together
+
+| Module | Directory | What it does |
+|---|---|---|
+| M1 | `services/ui`, `services/gateway` | Web interface and the only public API (login, rate limits, live progress) |
+| M2 | `services/profile` | Users, profiles, ideas, versions, runs (Postgres) and caches (Redis) |
+| M3 | `services/orchestrator` | Discover and Validate workflows as state machines |
+| M4 | `services/scouts` | Collects product launches and complaints from public APIs |
+| M5 | `services/tools` | The only exit to the internet: fetch, hosted-model proxy, budgets, sanitiser |
+| M6 | `services/kb`, `jobs/ingestion` | Idea cards, hybrid search with reranking, ingestion |
+| M7 | `services/analyst` | Niches, trends and gaps |
+| M8 | `services/ideation` | Ideator, Gap Analyst and Skeptic |
+| M9 | `services/validators` | Four scorers producing six dimension scores |
+| M10 | `services/scorer`, `services/model-server`, `jobs/finetune` | Fine-tuned rubric scorer and its training pipeline |
+| M11 | `services/verdict` | Rule-based Verdict Engine |
+| M12 | `services/critic` | Evidence checks and guardrails |
+| M13 | `services/agentops`, `jobs/evaluation` | Traces, registry, drift reports, dashboard, evaluation |
+| M14 | `k8s/`, `Jenkinsfile`, `.github/` | Kubernetes manifests, CI and delivery |
+
+The contract between modules is [docs/architecture.md](docs/architecture.md). Design decisions are in
+[docs/decisions/](docs/decisions/). Research notes with sources are in [docs/research/](docs/research/).
+
+## Run the tests
+
+```
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements-dev.txt
+.venv/Scripts/python -m pytest
+.venv/Scripts/python -m ruff check .
+```
+
+## Run the system
+
+Copy `.env.example` to `.env` and fill it in. `.env` is never committed.
+
+```
+scripts/cluster_up.sh            # local k3d cluster and registry
+scripts/create_secrets.sh        # Kubernetes Secret from .env
+scripts/build_images.sh <tag>
+scripts/push_images.sh <tag>
+scripts/deploy.sh <tag>
+scripts/smoke_test.sh
+```
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). `main` is protected: pull requests, one approving review, green checks.
+Every use of an AI tool is recorded in [docs/ai-usage-log.md](docs/ai-usage-log.md).
