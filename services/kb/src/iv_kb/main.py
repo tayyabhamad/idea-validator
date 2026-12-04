@@ -61,6 +61,7 @@ class Runtime:
         self._redis = redis
         self.tracer = tracer or Tracer("kb")
         self.ingest_lock = asyncio.Lock()
+        self.inflight: dict[str, asyncio.Task[SearchResponse]] = {}  # searches running now, by cache key
 
     @property
     def kb(self) -> KnowledgeBase:
@@ -160,11 +161,33 @@ def build_app(runtime: Runtime | None = None) -> FastAPI:
             SEARCH_CACHE.labels("hit").inc()
             cached.cache_hit = True
             return cached
-        SEARCH_CACHE.labels("miss").inc()
-        response: SearchResponse = await rt.work(rt.kb.search, request)
-        if key:
-            await rt.cache_put(key, response)
-        return response
+        # The same search asked again while the first is still running joins it instead of queueing a
+        # second one: the agents of one run ask overlapping questions at the same moment, and a caller
+        # that timed out asks again. Searches run one model call at a time (iv_kb/embed.py), so every
+        # duplicate would make all the others wait longer.
+        flight = cache_key(version or "-", request)
+        task = rt.inflight.get(flight)
+        if task is None:
+            SEARCH_CACHE.labels("miss").inc()
+
+            async def compute() -> SearchResponse:
+                response: SearchResponse = await rt.work(rt.kb.search, request)
+                if key:
+                    await rt.cache_put(key, response)
+                return response
+
+            def finished(done: asyncio.Task[SearchResponse]) -> None:
+                rt.inflight.pop(flight, None)
+                if not done.cancelled():
+                    done.exception()  # read here, so a failure nobody waited for is not logged as lost
+
+            task = asyncio.create_task(compute())
+            rt.inflight[flight] = task
+            task.add_done_callback(finished)
+        else:
+            SEARCH_CACHE.labels("joined").inc()
+        # Shielded: a caller that gives up must not stop the search for the others, or for its own retry.
+        return await asyncio.shield(task)
 
     @app.post("/search", response_model=SearchResponse)
     async def post_search(request: SearchRequest) -> SearchResponse:

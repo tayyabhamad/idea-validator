@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 import yaml
 from iv_kb.config import ConfigError, KBConfig, default_path, parse_config
-from iv_kb.embed import build_models
+from iv_kb.embed import build_models, cpu_budget
 from iv_kb.index_qdrant import PAYLOAD_INDEXES
 from iv_kb.repo_pg import SCHEMA_FILE, _dsn, _json
 
@@ -54,6 +54,59 @@ def test_models_load_lazily(config: KBConfig) -> None:
     assert embedder._dense is None and reranker._encoder is None  # nothing is loaded or downloaded yet
     assert embedder.embed_documents([]) == [] and reranker.rerank("q", []) == []
     assert embedder._dense is None
+
+
+def test_model_calls_run_one_at_a_time_in_small_batches(config: KBConfig) -> None:
+    """Ten searches at once must not mean ten cross-encoder calls at once: that took the pod past its memory."""
+    import threading
+    import time
+
+    class Encoder:
+        def __init__(self) -> None:
+            self.running = 0
+            self.most_at_once = 0
+            self.batch_sizes: list[int] = []
+            self._count = threading.Lock()
+
+        def rerank(self, query: str, documents: list[str], batch_size: int = 64) -> list[float]:
+            with self._count:
+                self.running += 1
+                self.most_at_once = max(self.most_at_once, self.running)
+                self.batch_sizes.append(batch_size)
+            time.sleep(0.02)
+            with self._count:
+                self.running -= 1
+            return [float(len(document)) for document in documents]
+
+    assert config.rerank_batch == 8
+    _, reranker = build_models(config)
+    encoder = Encoder()
+    reranker._encoder = encoder
+    results: list[list[float]] = []
+    threads = [threading.Thread(target=lambda: results.append(reranker.rerank("q", ["a", "bb", "ccc"]))) for _ in range(6)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert results == [[1.0, 2.0, 3.0]] * 6
+    assert encoder.most_at_once == 1
+    assert set(encoder.batch_sizes) == {config.rerank_batch}
+
+    raw = yaml.safe_load(default_path().read_text(encoding="utf-8"))
+    search = {key: value for key, value in raw["search"].items() if key != "rerank_batch"}
+    assert parse_config({**raw, "search": search}).rerank_batch == 8  # an older kb.yaml still loads
+    with pytest.raises(ConfigError, match="must be positive"):
+        parse_config({**raw, "search": {**raw["search"], "rerank_batch": 0}})
+
+
+def test_model_threads_follow_the_container_cpu_limit(tmp_path: Path) -> None:
+    quota = tmp_path / "cpu.max"
+    quota.write_text("200000 100000", encoding="ascii")
+    assert cpu_budget(quota) == 2
+    quota.write_text("50000 100000", encoding="ascii")
+    assert cpu_budget(quota) == 1  # never zero
+    quota.write_text("max 100000", encoding="ascii")
+    assert cpu_budget(quota) == cpu_budget(tmp_path / "missing") >= 1  # no limit: the machine's count
 
 
 def test_service_module_imports_without_touching_a_back_end() -> None:

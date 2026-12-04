@@ -26,6 +26,7 @@ class KBConfig:
     # search
     prefetch_limit: int
     rerank_candidates: int
+    rerank_batch: int
     max_chunks_per_card: int
     cache_ttl_s: int
     # chunking
@@ -76,6 +77,7 @@ def parse_config(raw: dict[str, Any]) -> KBConfig:
             reranker_model=str(models["reranker"]),
             prefetch_limit=int(search["prefetch_limit"]),
             rerank_candidates=int(search["rerank_candidates"]),
+            rerank_batch=int(search.get("rerank_batch", 8)),
             max_chunks_per_card=int(search["max_chunks_per_card"]),
             cache_ttl_s=int(search["cache_ttl_s"]),
             window_words=int(chunking["window_words"]),
@@ -103,7 +105,8 @@ def parse_config(raw: dict[str, Any]) -> KBConfig:
         raise ConfigError(f"kb.yaml is missing {exc}") from exc
     if not 0 <= config.overlap_words < config.window_words:
         raise ConfigError("chunking must satisfy 0 <= overlap_words < window_words")
-    if min(config.prefetch_limit, config.rerank_candidates, config.max_chunks_per_card, config.batch_limit) < 1:
+    limits = (config.prefetch_limit, config.rerank_candidates, config.rerank_batch, config.max_chunks_per_card, config.batch_limit)
+    if min(limits) < 1:
         raise ConfigError("search limits and ingestion.batch_limit must be positive")
     if config.dense_dim < 1 or config.max_windows < 0 or config.job_max_rounds < 1:
         raise ConfigError("models.dense_dim and job.max_rounds must be positive")
