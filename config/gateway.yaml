@@ -1,0 +1,23 @@
+# API Gateway rules (M1). Mounted from a ConfigMap at /config/gateway.yaml.
+# Secrets are not here: JWT_SECRET and CORS_ORIGINS come from the environment.
+gateway_version: g1
+
+auth:
+  token_ttl_minutes: 720      # a login lasts 12 hours, then the user signs in again
+
+# Fixed windows counted in Redis (`rl:<bucket>:<user|ip>:<id>:<window>`). Each limit applies to the
+# signed-in user and, separately, to the client address. Over the limit is HTTP 429 with Retry-After.
+rate_limits:
+  general: {window_seconds: 60, per_user: 300, per_ip: 600}   # every request except health, ready, metrics
+  runs:    {window_seconds: 60, per_user: 6,   per_ip: 12}    # starting a run: validate, discover, challenge, what-if
+  # How many proxies in front of the gateway add to X-Forwarded-For (the ingress is 1).
+  # The client address is read that many entries from the right. 0 means: use the socket address.
+  trusted_proxy_hops: 1
+
+sse:
+  keepalive_seconds: 10       # a comment line is sent when a run is quiet for this long
+  batch: 100                  # events read from the Redis stream per round
+
+upstream:
+  timeout_seconds: 15         # profile, orchestrator and agentops calls
+  status_timeout_seconds: 5   # the live status read from the orchestrator (falls back to the stored one)
