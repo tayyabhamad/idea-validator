@@ -1,0 +1,35 @@
+{
+  "hits": [
+    {
+      "_tags": ["story", "author_founder_fay", "story_48200001"],
+      "author": "founder_fay",
+      "created_at": "2026-11-18T16:30:00Z",
+      "created_at_i": 1795019400,
+      "num_comments": 88,
+      "objectID": "48200001",
+      "points": 143,
+      "story_id": 48200001,
+      "story_text": "Hi HN, we are the team behind StudyPal. Students told us revision plans fall apart after a week.",
+      "title": "Launch HN: StudyPal (YC F26) – revision plans that adapt to your week",
+      "updated_at": "2026-11-19T00:00:00Z",
+      "url": "https://studypal.io"
+    },
+    {
+      "_tags": ["story", "author_meta_mo", "story_48200002"],
+      "author": "meta_mo",
+      "created_at": "2026-11-12T09:15:00Z",
+      "created_at_i": 1794474900,
+      "num_comments": 4,
+      "objectID": "48200002",
+      "points": 9,
+      "story_id": 48200002,
+      "title": "Why every Launch HN post looks the same",
+      "updated_at": "2026-11-12T10:00:00Z",
+      "url": "https://blog.example.org/launch-hn-posts"
+    }
+  ],
+  "hitsPerPage": 100,
+  "nbHits": 2,
+  "nbPages": 1,
+  "page": 0
+}

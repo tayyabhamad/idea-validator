@@ -1,0 +1,81 @@
+{
+  "exhaustive": {"nbHits": true, "typo": true},
+  "hits": [
+    {
+      "_highlightResult": {"author": {"matchLevel": "none", "matchedWords": [], "value": "pat_builds"}},
+      "_tags": ["story", "author_pat_builds", "story_48100001", "show_hn"],
+      "author": "pat_builds",
+      "children": [48100020, 48100044],
+      "created_at": "2026-11-03T14:20:11Z",
+      "created_at_i": 1793715611,
+      "num_comments": 57,
+      "objectID": "48100001",
+      "points": 212,
+      "story_id": 48100001,
+      "story_text": "I built Ledgerly because chasing late invoices was eating a day of my month.\n\nIt connects to your bank feed and sends reminders for you.",
+      "title": "Show HN: Ledgerly – invoice reminders for freelancers",
+      "updated_at": "2026-11-20T02:11:45Z",
+      "url": "https://www.Ledgerly.app/?utm_source=hn"
+    },
+    {
+      "_tags": ["story", "author_ops_sam", "story_48100002", "show_hn"],
+      "author": "ops_sam",
+      "children": [],
+      "created_at": "2026-11-09T08:01:00Z",
+      "created_at_i": 1794211260,
+      "num_comments": 12,
+      "objectID": "48100002",
+      "points": 64,
+      "story_id": 48100002,
+      "title": "Show HN: Kubecost-lite – see what each namespace costs",
+      "updated_at": "2026-11-10T09:00:00Z",
+      "url": "https://github.com/Acme-Labs/kubecost-lite/tree/main"
+    },
+    {
+      "_tags": ["story", "author_quiet_dev", "story_48100003", "show_hn"],
+      "author": "quiet_dev",
+      "created_at": "2026-11-15T19:45:30Z",
+      "created_at_i": 1794771930,
+      "num_comments": 3,
+      "objectID": "48100003",
+      "points": 21,
+      "story_id": 48100003,
+      "story_text": "A tiny habit tracker that lives in the terminal. No account, one binary.",
+      "title": "Show HN: I made a habit tracker for the terminal",
+      "updated_at": "2026-11-16T00:00:00Z",
+      "url": null
+    },
+    {
+      "_tags": ["story", "author_demo_dan", "story_48100004", "show_hn"],
+      "author": "demo_dan",
+      "created_at": "2026-11-21T10:10:10Z",
+      "created_at_i": 1795255810,
+      "num_comments": 8,
+      "objectID": "48100004",
+      "points": 33,
+      "story_id": 48100004,
+      "title": "Show HN: A two-minute demo of my drawing app",
+      "updated_at": "2026-11-21T12:00:00Z",
+      "url": "https://www.youtube.com/watch?v=abc123"
+    },
+    {
+      "_tags": ["story", "author_empty_ed", "story_48100005", "show_hn"],
+      "author": "empty_ed",
+      "created_at": "2026-11-25T12:00:00Z",
+      "created_at_i": 1795608000,
+      "num_comments": 0,
+      "objectID": "48100005",
+      "points": 20,
+      "story_id": 48100005,
+      "title": "Show HN: Nothing to see",
+      "updated_at": "2026-11-25T12:00:00Z"
+    }
+  ],
+  "hitsPerPage": 100,
+  "nbHits": 5,
+  "nbPages": 1,
+  "page": 0,
+  "params": "tags=show_hn",
+  "processingTimeMS": 4,
+  "query": ""
+}

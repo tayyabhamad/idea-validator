@@ -1,0 +1,41 @@
+{
+  "data": {
+    "posts": {
+      "pageInfo": {"hasNextPage": true, "endCursor": "MjA="},
+      "edges": [
+        {
+          "node": {
+            "id": "771001",
+            "name": "Ledgerly",
+            "tagline": "Invoice reminders that send themselves",
+            "description": "Connect your bank feed and Ledgerly chases late invoices for you.",
+            "slug": "ledgerly",
+            "url": "https://www.producthunt.com/posts/ledgerly?utm_campaign=producthunt-api&utm_medium=api-v2&utm_source=Application",
+            "website": "https://www.producthunt.com/r/ABCDEF123?utm_campaign=producthunt-api",
+            "votesCount": 412,
+            "commentsCount": 38,
+            "createdAt": "2026-11-04T08:01:00Z",
+            "featuredAt": "2026-11-04T08:01:00Z",
+            "topics": {"edges": [{"node": {"name": "Fintech"}}, {"node": {"name": "Productivity"}}]}
+          }
+        },
+        {
+          "node": {
+            "id": "771002",
+            "name": "TermHabit",
+            "tagline": "A habit tracker for the terminal",
+            "description": null,
+            "slug": "termhabit",
+            "url": "https://www.producthunt.com/posts/termhabit",
+            "website": "https://termhabit.dev/?ref=producthunt",
+            "votesCount": 97,
+            "commentsCount": 5,
+            "createdAt": "2026-11-19T08:01:00Z",
+            "featuredAt": null,
+            "topics": {"edges": []}
+          }
+        }
+      ]
+    }
+  }
+}
