@@ -1,0 +1,5 @@
+httpx==0.29.0
+pydantic==2.14.4
+pyyaml==6.0.4
+# Kept in every image (CONTRIBUTING): FastAPI 0.165.1 breaks with opentelemetry-api 1.46.
+opentelemetry-api==1.45.3
