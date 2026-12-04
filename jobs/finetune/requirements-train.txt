@@ -12,6 +12,9 @@ trl==1.19.0
 peft==0.22.0
 datasets==5.2.0
 accelerate==1.16.0
+# Imported by llama.cpp's convert_hf_to_gguf.py before it falls back to the BPE vocabulary that
+# Qwen uses; without it the export stops after the merge (found on the first GPU run, 2026-12-05).
+sentencepiece==0.2.3
 # What the pipeline itself imports (same pins as the services).
 pydantic==2.14.4
 pyyaml==6.0.4

@@ -37,6 +37,21 @@ from iv_finetune.review import apply_sheet, reserve
 from iv_finetune.split import Labelled, leak_check, split_rows, write_split
 from iv_finetune.train import batch_plan, choose_max_length, longest_example, loss_curve, token_count
 
+# --------------------------------------------------------------------------- platform
+
+
+def test_hub_kernels_are_off_unless_the_environment_asks_for_them() -> None:
+    """On Windows the kernels transformers would load need `triton`, which does not exist there."""
+    code = "import os, iv_finetune; print(os.environ['USE_HUB_KERNELS'])"
+    env = {key: value for key, value in os.environ.items() if key != "USE_HUB_KERNELS"}
+    env["PYTHONPATH"] = str(JOB_DIR / "src")
+    run = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, check=True)
+    assert run.stdout.strip() == "NO"
+    run = subprocess.run([sys.executable, "-c", code], env={**env, "USE_HUB_KERNELS": "YES"},
+                         capture_output=True, text=True, check=True)
+    assert run.stdout.strip() == "YES"  # a choice made outside is kept
+
+
 # --------------------------------------------------------------------------- train helpers
 
 
