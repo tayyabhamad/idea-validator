@@ -1,0 +1,47 @@
+{
+  "total_count": 282,
+  "incomplete_results": false,
+  "items": [
+    {
+      "url": "https://api.github.com/repos/Acme-Labs/kubecost-lite/issues/42",
+      "repository_url": "https://api.github.com/repos/Acme-Labs/kubecost-lite",
+      "html_url": "https://github.com/Acme-Labs/kubecost-lite/issues/42",
+      "id": 3300000042,
+      "number": 42,
+      "title": "Feature request: export cost per team as CSV",
+      "user": {"login": "jane-roe", "id": 7770001, "avatar_url": "https://avatars.githubusercontent.com/u/7770001?v=4", "type": "User"},
+      "labels": [
+        {"id": 1, "name": "enhancement", "color": "a2eeef", "default": true},
+        {"id": 2, "name": "Good First Issue", "color": "7057ff", "default": true}
+      ],
+      "state": "open",
+      "locked": false,
+      "assignee": {"login": "maintainer-max", "id": 7770002},
+      "assignees": [{"login": "maintainer-max", "id": 7770002}],
+      "comments": 14,
+      "created_at": "2026-11-05T13:00:00Z",
+      "updated_at": "2026-11-29T08:00:00Z",
+      "closed_at": null,
+      "author_association": "NONE",
+      "body": "Our finance team asks for a monthly CSV. Today we copy numbers out of the dashboard by hand, which is slow and error-prone.",
+      "reactions": {"url": "https://api.github.com/repos/Acme-Labs/kubecost-lite/issues/42/reactions", "total_count": 31, "+1": 27, "-1": 0, "laugh": 0, "hooray": 2, "confused": 0, "heart": 2, "rocket": 0, "eyes": 0},
+      "score": 1.0
+    },
+    {
+      "url": "https://api.github.com/repos/Acme-Labs/kubecost-lite/issues/57",
+      "repository_url": "https://api.github.com/repos/Acme-Labs/kubecost-lite",
+      "html_url": "https://github.com/Acme-Labs/kubecost-lite/pull/57",
+      "id": 3300000057,
+      "number": 57,
+      "title": "Add CSV export",
+      "user": {"login": "helper-hal", "id": 7770003},
+      "labels": [{"id": 1, "name": "enhancement"}],
+      "state": "open",
+      "comments": 2,
+      "created_at": "2026-11-20T10:00:00Z",
+      "pull_request": {"url": "https://api.github.com/repos/Acme-Labs/kubecost-lite/pulls/57"},
+      "body": "Implements #42.",
+      "reactions": {"total_count": 6, "+1": 6}
+    }
+  ]
+}
