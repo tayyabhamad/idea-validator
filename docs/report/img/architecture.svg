@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 418" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#475569"/>
+    </marker>
+    <style>
+      .box{fill:#ffffff;stroke:#475569;stroke-width:1}
+      .rule{fill:#ecfdf5;stroke:#047857;stroke-width:1.2}
+      .exit{fill:#fff7ed;stroke:#c2410c;stroke-width:1.2}
+      .store{fill:#eef2ff;stroke:#4338ca;stroke-width:1}
+      .lane{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1}
+      .t{fill:#0f172a;text-anchor:middle}
+      .s{fill:#475569;text-anchor:middle;font-size:8.8px}
+      .l{fill:#64748b;font-size:9px;font-weight:600;letter-spacing:.4px}
+      .w{stroke:#475569;stroke-width:1;fill:none}
+      .d{stroke:#c2410c;stroke-width:1.2;fill:none;stroke-dasharray:5 3}
+    </style>
+  </defs>
+
+  <!-- cluster boundary -->
+  <rect x="124" y="6" width="500" height="406" rx="8" class="d"/>
+  <text x="134" y="20" class="l" fill="#c2410c" style="fill:#c2410c">KUBERNETES NAMESPACE · egress denied by default</text>
+
+  <!-- lanes -->
+  <rect x="132" y="28" width="484" height="62" rx="6" class="lane"/>
+  <rect x="132" y="98" width="484" height="62" rx="6" class="lane"/>
+  <rect x="132" y="168" width="484" height="92" rx="6" class="lane"/>
+  <rect x="132" y="268" width="484" height="74" rx="6" class="lane"/>
+  <rect x="132" y="350" width="484" height="54" rx="6" class="lane"/>
+  <text x="140" y="40" class="l">ENTRY</text>
+  <text x="140" y="110" class="l">CONTROL</text>
+  <text x="140" y="180" class="l">AGENTS AND RULES</text>
+  <text x="140" y="280" class="l">DATA AND TOOLS</text>
+  <text x="140" y="362" class="l">STORES</text>
+
+  <!-- outside -->
+  <rect x="10" y="44" width="92" height="36" rx="5" class="box"/>
+  <text x="56" y="60" class="t">Browser</text>
+  <text x="56" y="72" class="s">student</text>
+
+  <rect x="644" y="282" width="108" height="52" rx="5" class="box"/>
+  <text x="698" y="297" class="t">Internet</text>
+  <text x="698" y="309" class="s">OpenRouter models</text>
+  <text x="698" y="320" class="s">HN · GitHub · YC list</text>
+
+  <!-- entry -->
+  <rect x="196" y="44" width="110" height="36" rx="5" class="box"/>
+  <text x="251" y="60" class="t">Web UI · M1</text>
+  <text x="251" y="72" class="s">React, nginx</text>
+  <rect x="330" y="44" width="126" height="36" rx="5" class="box"/>
+  <text x="393" y="60" class="t">API gateway · M1</text>
+  <text x="393" y="72" class="s">auth, rate limit, SSE</text>
+  <rect x="480" y="44" width="128" height="36" rx="5" class="box"/>
+  <text x="544" y="60" class="t">AgenticOps · M13</text>
+  <text x="544" y="72" class="s">traces, registry, drift</text>
+
+  <!-- control -->
+  <rect x="196" y="114" width="150" height="36" rx="5" class="box"/>
+  <text x="271" y="130" class="t">Profile · M2</text>
+  <text x="271" y="142" class="s">users, ideas, versions, runs</text>
+  <rect x="370" y="114" width="170" height="36" rx="5" class="box"/>
+  <text x="455" y="130" class="t">Orchestrator · M3</text>
+  <text x="455" y="142" class="s">Discover and Validate state machines</text>
+
+  <!-- agents -->
+  <rect x="140" y="188" width="86" height="36" rx="5" class="box"/>
+  <text x="183" y="204" class="t">Analyst · M7</text>
+  <text x="183" y="216" class="s">niches, gaps</text>
+  <rect x="234" y="188" width="92" height="36" rx="5" class="box"/>
+  <text x="280" y="204" class="t">Ideation · M8</text>
+  <text x="280" y="216" class="s">ideator, skeptic</text>
+  <rect x="334" y="188" width="94" height="36" rx="5" class="box"/>
+  <text x="381" y="204" class="t">Validators · M9</text>
+  <text x="381" y="216" class="s">4 scorers, 6 scores</text>
+  <rect x="436" y="188" width="82" height="36" rx="5" class="box"/>
+  <text x="477" y="204" class="t">Critic · M12</text>
+  <text x="477" y="216" class="s">guardrails</text>
+  <rect x="526" y="188" width="84" height="36" rx="5" class="rule"/>
+  <text x="568" y="204" class="t">Verdict · M11</text>
+  <text x="568" y="216" class="s">rules, no model</text>
+  <rect x="334" y="230" width="94" height="24" rx="5" class="box"/>
+  <text x="381" y="246" class="t">Scorer · M10</text>
+  <rect x="436" y="230" width="174" height="24" rx="5" class="box"/>
+  <text x="523" y="246" class="t">model server (fine-tuned, CPU)</text>
+
+  <!-- data and tools -->
+  <rect x="140" y="290" width="106" height="40" rx="5" class="box"/>
+  <text x="193" y="307" class="t">Scouts · M4</text>
+  <text x="193" y="319" class="s">CronJobs, 3 sources</text>
+  <rect x="262" y="290" width="150" height="40" rx="5" class="box"/>
+  <text x="337" y="307" class="t">Knowledge base · M6</text>
+  <text x="337" y="319" class="s">cards, hybrid search, ingestion</text>
+  <rect x="456" y="290" width="152" height="40" rx="5" class="exit"/>
+  <text x="532" y="307" class="t">Tool layer · M5</text>
+  <text x="532" y="319" class="s">fetch, model proxy, budgets</text>
+
+  <!-- stores -->
+  <rect x="216" y="368" width="96" height="26" rx="13" class="store"/>
+  <text x="264" y="385" class="t">Postgres</text>
+  <rect x="330" y="368" width="96" height="26" rx="13" class="store"/>
+  <text x="378" y="385" class="t">Qdrant</text>
+  <rect x="444" y="368" width="96" height="26" rx="13" class="store"/>
+  <text x="492" y="385" class="t">Redis</text>
+
+  <!-- wires -->
+  <path class="w" d="M102 62H194" marker-end="url(#a)"/>
+  <path class="w" d="M306 62H328" marker-end="url(#a)"/>
+  <path class="w" d="M370 80V96L300 112" marker-end="url(#a)"/>
+  <path class="w" d="M420 80V112" marker-end="url(#a)"/>
+  <path class="w" d="M455 150V166" marker-end="url(#a)"/>
+  <path class="w" d="M381 224V229" marker-end="url(#a)"/>
+  <path class="w" d="M428 242H434" marker-end="url(#a)"/>
+  <path class="w" d="M337 260V288" marker-end="url(#a)"/>
+  <path class="w" d="M532 260V288" marker-end="url(#a)"/>
+  <path class="w" d="M246 310H260" marker-end="url(#a)"/>
+  <path class="w" d="M193 330V340H500V332" marker-end="url(#a)"/>
+  <path class="w" d="M608 310H642" marker-end="url(#a)"/>
+  <path class="w" d="M584 112V82" marker-end="url(#a)"/>
+  <text x="584" y="126" class="s">every service sends</text>
+  <text x="584" y="137" class="s">trace records</text>
+
+  <text x="698" y="262" class="s" style="fill:#c2410c">the only way out</text>
+  <text x="698" y="273" class="s" style="fill:#c2410c">(NetworkPolicy)</text>
+  <text x="56" y="100" class="s">talks to the</text>
+  <text x="56" y="111" class="s">gateway only</text>
+</svg>
