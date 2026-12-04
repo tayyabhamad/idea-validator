@@ -1,0 +1,2 @@
+# Written by scripts/deploy.sh before every deploy (the Deployment revisions, for --rollback).
+.deploy-state

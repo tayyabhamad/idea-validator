@@ -1,0 +1,20 @@
+# Settings for the Traefik that k3s installs. Cluster-level, in kube-system, so it is not part of
+# the kustomize tree; scripts/cluster_up.sh applies it:
+#   kubectl apply -f k8s/k3d/traefik-config.yaml
+#
+# Why: the "web" entry point's readTimeout defaults to 60 s, and that default has closed
+# long-lived streams at exactly 60 seconds. The gateway's Server-Sent Events stream
+# (GET /api/runs/{id}/events) stays open for the whole run, so the timeout is switched off.
+# Fine on a laptop; a public server would use a finite value.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    ports:
+      web:
+        transport:
+          respondingTimeouts:
+            readTimeout: "0s"

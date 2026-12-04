@@ -1,0 +1,23 @@
+# Plugins installed into the Jenkins image at build time (jenkins/Dockerfile).
+#
+# NOT PINNED YET: a name without a version installs the newest release at build time. To pin,
+# run this once with the built image and replace the names below with its output:
+#   docker run --rm -v "$PWD/jenkins/plugins.txt:/plugins.txt:ro" idea-jenkins:2.580.3-1 \
+#     jenkins-plugin-cli -f /plugins.txt --available-updates --output txt
+#
+# workflow-aggregator     Pipeline (the declarative Jenkinsfile)
+# git                     checkout scm, pollSCM, GIT_COMMIT
+# configuration-as-code   jenkins/casc/jenkins.yaml
+# job-dsl                 the `jobs:` section of that file creates the pipeline job
+# credentials-binding     withCredentials([file(...)]) for the kubeconfig
+# plain-credentials       the "secret file" credential type
+# timestamper             timestamps() in the Jenkinsfile
+# pipeline-stage-view     the stage table on the job page (screenshots)
+workflow-aggregator
+git
+configuration-as-code
+job-dsl
+credentials-binding
+plain-credentials
+timestamper
+pipeline-stage-view

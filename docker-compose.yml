@@ -1,0 +1,352 @@
+# DEVELOPMENT ONLY. The marked deployment is Kubernetes (k8s/, scripts/deploy.sh). This file
+# runs the same containers on one Docker host so that a module can be tried without a cluster.
+# Service names, ports and environment variables are the same as in k8s/base, so no code or
+# image knows which of the two it runs in.
+#
+# Usage (from the repository root, with a filled-in .env; see .env.example):
+#   docker compose up -d --build                  the data stores and every service
+#   docker compose up -d --build verdict          one service (and what it depends on)
+#   docker compose ps                             health of every container
+#   docker compose logs -f gateway
+#   docker compose --profile jobs run --rm ingestion      one ingestion run
+#   docker compose --profile jobs run --rm evaluation     one evaluation run
+#   docker compose run --rm scouts python -m iv_scouts.run --source hn --months 24
+#   MODEL_DIR=/path/to/folder/with/scorer.gguf docker compose --profile model up -d model-server
+#   docker compose down                           stop (add -v to delete the data volumes too)
+#
+# Open: the web UI on http://localhost:3000, the gateway on http://localhost:8000.
+#
+# Secrets come only from .env (Compose reads it by itself); none is written here, and
+# `docker compose config` prints them, so do not paste its output anywhere.
+# Differences from Kubernetes, on purpose: no Ingress (the browser calls the gateway directly,
+# which is why CORS_ORIGINS is set), no NetworkPolicy, config/ rubrics/ prompts/ are mounted
+# from the working tree instead of ConfigMaps, and the trace folder is not kept.
+name: idea-validator
+
+# The variables of the ConfigMap iv-env (k8s/base/kustomization.yaml). Keep the two lists equal;
+# scripts/validate_manifests.py compares them.
+x-common-env: &common-env
+  GATEWAY_URL: http://gateway:8000
+  PROFILE_URL: http://profile:8000
+  ORCHESTRATOR_URL: http://orchestrator:8000
+  SCOUTS_URL: http://scouts:8000
+  TOOLS_URL: http://tools:8000
+  KB_URL: http://kb:8000
+  ANALYST_URL: http://analyst:8000
+  IDEATION_URL: http://ideation:8000
+  VALIDATORS_URL: http://validators:8000
+  SCORER_URL: http://scorer:8000
+  VERDICT_URL: http://verdict:8000
+  CRITIC_URL: http://critic:8000
+  AGENTOPS_URL: http://agentops:8000
+  MODEL_SERVER_URL: http://model-server:8080
+  REDIS_URL: redis://redis:6379/0
+  QDRANT_URL: http://qdrant:6333
+  CONFIG_DIR: /config
+  RUBRICS_DIR: /rubrics
+  PROMPTS_DIR: /prompts
+  TRACE_DIR: /data/traces
+  RUBRICS_VERSION: r1
+  PROMPTS_VERSION: p1
+  LOG_LEVEL: INFO
+  IMAGE_TAG: dev
+
+# The database address holds the password, so in Kubernetes it is a key of the Secret.
+x-database-url: &database-url "postgresql://iv:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/iv"
+
+# The three versioned folders, at the paths the ConfigMaps are mounted at in Kubernetes.
+x-files: &files
+  - ./config:/config:ro
+  - ./rubrics:/rubrics:ro
+  - ./prompts:/prompts:ro
+
+# The Python images are slim and have no curl, so the check is Python itself (same path as the
+# liveness probe in Kubernetes).
+x-python-health: &python-health
+  test:
+    - CMD
+    - python
+    - -c
+    - "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).status == 200 else 1)"
+  interval: 15s
+  timeout: 5s
+  retries: 5
+  start_period: 30s
+
+x-python-service: &python-service
+  restart: unless-stopped
+  environment: *common-env
+  volumes: *files
+  healthcheck: *python-health
+
+services:
+  # ---------------------------------------------------------------- data stores
+  postgres:
+    image: postgres:18.7-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: iv
+      POSTGRES_DB: iv
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}"
+      PGDATA: /data/pgdata
+    volumes:
+      - postgres-data:/data
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "iv", "-d", "iv"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:8.12.0-trixie
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "192mb", "--maxmemory-policy", "volatile-lru"]
+    volumes:
+      - redis-data:/data
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  qdrant:
+    image: qdrant/qdrant:v1.20.3-unprivileged
+    restart: unless-stopped
+    environment:
+      QDRANT__TELEMETRY_DISABLED: "true"
+    volumes:
+      - qdrant-data:/qdrant/storage
+    ports:
+      - "127.0.0.1:6333:6333"
+    healthcheck:
+      # the image has neither curl nor wget: open the port with bash
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # ---------------------------------------------------------------- services
+  ui:
+    build:
+      context: services/ui
+    image: idea-validator/ui:dev
+    restart: unless-stopped
+    environment:
+      API_BASE_URL: http://localhost:8000       # the gateway, as the browser reaches it
+    ports:
+      - "127.0.0.1:3000:8080"
+    depends_on:
+      - gateway
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:8080/health || wget -q -O /dev/null http://127.0.0.1:8080/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  gateway:
+    <<: *python-service
+    build:
+      context: .
+      dockerfile: services/gateway/Dockerfile
+    image: idea-validator/gateway:dev
+    environment:
+      <<: *common-env
+      JWT_SECRET: "${JWT_SECRET:?set JWT_SECRET in .env}"
+      CORS_ORIGINS: http://localhost:3000       # the UI's origin; not needed behind the Ingress
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      redis:
+        condition: service_healthy
+      profile:
+        condition: service_healthy
+
+  profile:
+    <<: *python-service
+    build:
+      context: .
+      dockerfile: services/profile/Dockerfile
+    image: idea-validator/profile:dev
+    environment:
+      <<: *common-env
+      DATABASE_URL: *database-url
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  orchestrator:
+    <<: *python-service
+    build:
+      context: .
+      dockerfile: services/orchestrator/Dockerfile
+    image: idea-validator/orchestrator:dev
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  scouts:
+    <<: *python-service
+    build:
+      context: .
+      dockerfile: services/scouts/Dockerfile
+    image: idea-validator/scouts:dev
+
+  tools:
+    <<: *python-service
+    build:
+      context: .
+      dockerfile: services/tools/Dockerfile
+    image: idea-validator/tools:dev
+    environment:
+      <<: *common-env
+      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
+      GITHUB_TOKEN: "${GITHUB_TOKEN:-}"
+      PRODUCTHUNT_TOKEN: "${PRODUCTHUNT_TOKEN:-}"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  kb:
+    <<: *python-service
+    build:
+      context: .
+      dockerfile: services/kb/Dockerfile
+    image: idea-validator/kb:dev
+    environment:
+      <<: *common-env
+      DATABASE_URL: *database-url
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  analyst:
+    <<: *python-service
+    build:
+      context: .
+      dockerfile: services/analyst/Dockerfile
+    image: idea-validator/analyst:dev
+    environment:
+      <<: *common-env
+      DATABASE_URL: *database-url
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  ideation:
+    <<: *python-service
+    build:
+      context: .
+      dockerfile: services/ideation/Dockerfile
+    image: idea-validator/ideation:dev
+
+  validators:
+    <<: *python-service
+    build:
+      context: .
+      dockerfile: services/validators/Dockerfile
+    image: idea-validator/validators:dev
+
+  scorer:
+    <<: *python-service
+    build:
+      context: .
+      dockerfile: services/scorer/Dockerfile
+    image: idea-validator/scorer:dev
+
+  verdict:
+    <<: *python-service
+    build:
+      context: .
+      dockerfile: services/verdict/Dockerfile
+    image: idea-validator/verdict:dev
+
+  critic:
+    <<: *python-service
+    build:
+      context: .
+      dockerfile: services/critic/Dockerfile
+    image: idea-validator/critic:dev
+
+  agentops:
+    <<: *python-service
+    build:
+      context: .
+      dockerfile: services/agentops/Dockerfile
+    image: idea-validator/agentops:dev
+    environment:
+      <<: *common-env
+      DATABASE_URL: *database-url
+    tmpfs:
+      # TRACE_DIR, writable for the image's user 10001. In Kubernetes this is a volume claim;
+      # here the traces are gone when the container is removed.
+      - /data/traces:uid=10001,gid=10001,mode=0750
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # The fine-tuned model on llama.cpp. Started only on request, because it needs a model file:
+  #   MODEL_DIR=<folder that holds scorer.gguf> docker compose --profile model up -d model-server
+  # and the scorer uses it only with SCORER_BACKEND=local (or backend: local in config/models.yaml).
+  model-server:
+    profiles: ["model"]
+    build:
+      context: .
+      dockerfile: services/model-server/Dockerfile
+    image: idea-validator/model-server:dev
+    restart: unless-stopped
+    environment:
+      MODEL_PATH: /models/scorer.gguf
+      MODEL_ALIAS: scorer-lora@v1
+      LLAMA_CTX_SIZE: "4096"
+      LLAMA_THREADS: "4"
+    volumes:
+      - "${MODEL_DIR:-./models}:/models:ro"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+
+  # ---------------------------------------------------------------- run-once jobs
+  # CronJob "ingestion" and Job "evaluation" in Kubernetes. Here: docker compose --profile jobs run --rm <name>
+  ingestion:
+    profiles: ["jobs"]
+    build:
+      context: .
+      dockerfile: jobs/ingestion/Dockerfile
+    image: idea-validator/ingestion:dev
+    environment: *common-env
+    volumes: *files
+    depends_on:
+      kb:
+        condition: service_healthy
+
+  evaluation:
+    profiles: ["jobs"]
+    build:
+      context: .
+      dockerfile: jobs/evaluation/Dockerfile
+    image: idea-validator/evaluation:dev
+    environment: *common-env
+    volumes: *files
+    depends_on:
+      gateway:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  redis-data:
+  qdrant-data:

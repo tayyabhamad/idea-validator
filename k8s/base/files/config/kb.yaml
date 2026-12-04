@@ -1,0 +1,117 @@
+# Knowledge Base (M6) and ingestion job (M6i). Mounted from a ConfigMap at /config/kb.yaml.
+# A copy is baked into the kb and ingestion images as a fallback.
+kb_version: k1
+
+# Qdrant collection and the three fastembed models. Changing a model means a full re-index
+# (snapshot export, drop the collection, snapshot import) and a new retrieval baseline.
+collection: chunks
+models:
+  dense: BAAI/bge-small-en-v1.5
+  dense_dim: 384
+  sparse: Qdrant/bm25
+  reranker: Xenova/ms-marco-MiniLM-L-6-v2
+
+search:
+  prefetch_limit: 40        # candidates per leg (dense, bm25) before RRF fusion
+  rerank_candidates: 30     # fused candidates handed to the cross-encoder
+  max_chunks_per_card: 2    # at most this many chunks of one card in a result
+  cache_ttl_s: 3600
+
+chunking:
+  window_words: 120
+  overlap_words: 20
+  max_windows: 12           # c1..c12; longer text is cut
+  max_text_chars: 9000      # cap on the merged text of one card
+
+ingestion:
+  batch_limit: 200          # raw items per POST /ingest/run when the caller gives no limit
+  embed_batch: 32
+  max_tags: 8
+  # RawItem.tags that say what kind of post it is, not what the idea is about. Never used as niche tags.
+  ignore_tags: [show_hn, launch_hn, ask_hn, tell_hn, hn_comment, story, comment, bug, enhancement,
+                feature, feature-request, question, help-wanted, good-first-issue, wontfix, duplicate]
+
+# The ingestion CronJob exits non-zero when one of these fails.
+job:
+  freshness_max_age_days: 14     # the newest card must have been fetched within this many days
+  min_product_cards: 1500
+  max_rounds: 100                # upper bound on POST /ingest/run calls in one job
+  request_timeout_s: 900
+
+dedupe:
+  # Fields of RawItem.extra that may hold the product's own website.
+  homepage_fields: [website, homepage, website_url, product_url]
+  # Subdomains removed before a host is used as a key (app.foo.com and foo.com are one product).
+  strip_subdomains: [www, app, blog, docs]
+  # Hosts where the path, not the host, identifies the product. A URL on one of these (or on a
+  # subdomain of one) is keyed by its normalised URL. Source platforms are in this list too.
+  shared_hosts:
+    - news.ycombinator.com
+    - ycombinator.com
+    - producthunt.com
+    - reddit.com
+    - stackoverflow.com
+    - stackexchange.com
+    - superuser.com
+    - serverfault.com
+    - askubuntu.com
+    - wikipedia.org
+    - github.com
+    - github.io
+    - gitlab.com
+    - codeberg.org
+    - sourceforge.net
+    - bitbucket.org
+    - npmjs.com
+    - pypi.org
+    - crates.io
+    - huggingface.co
+    - apps.apple.com
+    - play.google.com
+    - chrome.google.com
+    - chromewebstore.google.com
+    - addons.mozilla.org
+    - marketplace.visualstudio.com
+    - docs.google.com
+    - drive.google.com
+    - sites.google.com
+    - youtube.com
+    - youtu.be
+    - twitter.com
+    - x.com
+    - linkedin.com
+    - facebook.com
+    - medium.com
+    - dev.to
+    - notion.so
+    - arxiv.org
+    - discord.gg
+    - discord.com
+    - t.me
+    - bit.ly
+  tracking_params: [ref, ref_src, source, fbclid, gclid, mc_cid, mc_eid]
+
+# Keyword lexicon for niche_tags. A tag is added when one of its terms appears as a whole word.
+niche_lexicon:
+  fintech: [invoice, invoices, invoicing, billing, payment, payments, bank, banking, accounting, bookkeeping, payroll, expense, expenses, tax, fintech, lending, budgeting]
+  devtools: [developer, developers, sdk, api, cli, debugging, ci, devops, kubernetes, docker, compiler, ide, terminal, observability, deployment]
+  ai-ml: [ai, llm, llms, gpt, agent, agents, rag, embedding, embeddings, chatbot, copilot, "machine learning", "neural network"]
+  data-analytics: [analytics, dashboard, dashboards, sql, warehouse, etl, pipeline, bi, metrics, spreadsheet, spreadsheets]
+  security: [security, vulnerability, vulnerabilities, phishing, encryption, compliance, soc2, authentication, sso, secrets]
+  healthcare: [health, healthcare, patient, patients, clinic, clinical, medical, therapy, doctor, doctors, telehealth]
+  education: [student, students, teacher, teachers, course, courses, learning, tutor, tutoring, classroom, exam, homework]
+  productivity: [notes, calendar, scheduling, todo, tasks, meeting, meetings, email, inbox, workflow, automation]
+  ecommerce: [ecommerce, shopify, store, checkout, merchant, merchants, marketplace, inventory, shipping]
+  marketing: [marketing, seo, ads, advertising, newsletter, crm, leads, outreach, campaign, campaigns]
+  hr-recruiting: [hiring, recruiting, recruiter, resume, interview, interviews, onboarding, hr, employees]
+  legal: [legal, contract, contracts, lawyer, lawyers, law, compliance]
+  real-estate: [property, properties, landlord, tenant, tenants, rental, mortgage, "real estate"]
+  climate-energy: [climate, carbon, energy, solar, battery, emissions, sustainability]
+  logistics: [logistics, freight, delivery, fleet, warehouse, routing, "supply chain"]
+  gaming: [game, games, gaming, multiplayer, unity, godot]
+  design: [design, figma, ui, ux, prototype, illustration, typography]
+  media: [video, audio, podcast, podcasts, transcription, streaming, editing]
+  customer-support: [support, helpdesk, ticket, tickets, "customer service"]
+  travel-food: [travel, booking, hotel, flights, restaurant, restaurants, recipe, recipes, food]
+  hardware-iot: [hardware, iot, sensor, sensors, robot, robotics, embedded, firmware, drone]
+  open-source: ["open source", open-source, self-hosted, selfhosted]

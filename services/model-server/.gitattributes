@@ -1,0 +1,2 @@
+# The start script runs inside a Linux container: keep LF endings on every checkout.
+*.sh text eol=lf

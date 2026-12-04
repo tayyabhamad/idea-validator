@@ -1,0 +1,6 @@
+# Everything of the project lives in this one namespace. The NetworkPolicies in
+# networkpolicy.yaml apply to every pod in it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: idea-validator

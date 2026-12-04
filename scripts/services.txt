@@ -1,0 +1,28 @@
+# The one list of images in this project. Every script, the CI workflow and
+# scripts/validate_manifests.py read this file, so a new module is added here and nowhere else.
+#
+# Columns (whitespace separated):
+#   name        image name, and for kind=service the Deployment and Service name
+#   kind        service = long-running Deployment + Service
+#               job     = image used only by a CronJob or Job
+#   dockerfile  path from the repository root
+#   context     docker build context, from the repository root
+#
+# name          kind     dockerfile                         context
+ui              service  services/ui/Dockerfile             services/ui
+gateway         service  services/gateway/Dockerfile        .
+profile         service  services/profile/Dockerfile        .
+orchestrator    service  services/orchestrator/Dockerfile   .
+scouts          service  services/scouts/Dockerfile         .
+tools           service  services/tools/Dockerfile          .
+kb              service  services/kb/Dockerfile             .
+analyst         service  services/analyst/Dockerfile        .
+ideation        service  services/ideation/Dockerfile       .
+validators      service  services/validators/Dockerfile     .
+scorer          service  services/scorer/Dockerfile         .
+model-server    service  services/model-server/Dockerfile   .
+verdict         service  services/verdict/Dockerfile        .
+critic          service  services/critic/Dockerfile         .
+agentops        service  services/agentops/Dockerfile       .
+ingestion       job      jobs/ingestion/Dockerfile          .
+evaluation      job      jobs/evaluation/Dockerfile         .

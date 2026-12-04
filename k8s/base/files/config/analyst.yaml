@@ -1,0 +1,37 @@
+# Niche and Trend Analyst (M7). Thresholds are data, so changing one needs no rebuild.
+analyst_version: a1
+kb:
+  page_size: 200          # cards and vectors per request
+  max_cards: 50000        # upper bound on what one recompute reads
+clustering:
+  seed: 42                # fixed, so the same corpus always gives the same niches
+  k_min: 4
+  k_max: 40               # k = round(sqrt(product cards / 2)), kept inside these bounds
+  n_init: 10
+naming:
+  top_terms: 8            # distinctive terms stored per niche
+  name_terms: 3           # terms used for the fallback name
+  use_model: true         # one bulk-tier call per niche for a 2 to 4 word name
+  max_model_calls: 40
+  concurrency: 4
+trend:
+  window_months: 12
+  skip_partial_month: true    # the newest month in the corpus is still filling up, so the slope leaves it out
+  rising_min_slope: 0.03      # least-squares slope divided by mean launches, per month
+  rising_min_launches: 6      # launches inside the window, so 1 to 2 cards is not "rising"
+  saturated_max_slope: 0.0    # "no longer growing"
+  saturated_min_size: 30      # "large": at least this many product cards ...
+  saturated_size_factor: 1.5  # ... and at least this many times the average niche size
+gaps:
+  min_complaints: 2           # a group needs this many complaint cards
+  group_size: 5               # target complaints per group
+  max_groups: 6               # groups per niche
+  supply_min_similarity: 0.6  # a product addresses its nearest complaint group if it is at least this close
+  min_score: 0.05             # score = complaints / (1 + supply)
+  max_per_niche: 3
+  max_evidence_ids: 8
+match:
+  kb_weight: 0.7              # share of kb search hits that fall in the niche
+  terms_weight: 0.3           # share of query words found in the niche's terms and name
+  search_top_k: 6
+  max_interests: 5

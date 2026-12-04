@@ -1,0 +1,3 @@
+# Tests only. test_replay.py stores a trace with the real AgenticOps service and replays it,
+# so the agentops service's dependencies have to be installed for the orchestrator's test run.
+-r ../agentops/requirements.txt

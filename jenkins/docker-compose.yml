@@ -1,0 +1,48 @@
+# Jenkins for the local demo. Start it with `bash jenkins/start.sh`, which sets the variables
+# below and prepares the secrets folder; do not run `docker compose up` by hand the first time.
+#
+# How it reaches things:
+#   Docker   the host's daemon, through the mounted socket (builds and pushes run on the host
+#            side, so the registry is localhost:5000). This is root-equivalent access to the
+#            host's Docker: fine for a laptop demo, not for a shared machine.
+#   cluster  the container joins the k3d network and talks to k3d-idea-serverlb:6443 with the
+#            kubeconfig from the secrets folder. The ingress is http://k3d-idea-serverlb.
+#   secrets  ${JENKINS_SECRETS_DIR} (outside the repository) is mounted read-only at
+#            /run/secrets; jenkins/casc/jenkins.yaml reads the files there.
+name: idea-jenkins
+
+services:
+  jenkins:
+    build:
+      context: .
+    image: idea-jenkins:2.580.3-1
+    container_name: jenkins
+    restart: unless-stopped
+    networks:
+      - k3d
+    ports:
+      - "127.0.0.1:8080:8080"                 # the web UI, on this machine only
+    group_add:
+      - "${DOCKER_GID:?start Jenkins with: bash jenkins/start.sh}"   # the group that owns the Docker socket
+    environment:
+      REPO_URL: "${REPO_URL:?start Jenkins with: bash jenkins/start.sh}"
+      GIT_PRIVATE: "${GIT_PRIVATE:-false}"
+      JENKINS_JAVA_OPTS: "-Xmx768m"
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+      - "${JENKINS_SECRETS_DIR:?start Jenkins with: bash jenkins/start.sh}:/run/secrets:ro"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8080/login"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
+networks:
+  k3d:
+    name: "${K3D_NETWORK:-k3d-idea}"          # created by k3d together with the cluster
+    external: true
+
+volumes:
+  jenkins_home:

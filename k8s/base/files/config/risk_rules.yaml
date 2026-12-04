@@ -1,0 +1,168 @@
+# Risk rules for the risk scorer (M9). Mounted at /config/risk_rules.yaml.
+# A blocker is only ever named by a rule in this file, never by a model. Each rule is matched in
+# code against the idea's own title and text (not against retrieved evidence):
+#   any     regular expressions (Python, case-insensitive): at least one must match
+#   all     optional: every one of these must match too
+#   unless  optional: if one of these matches, the rule does not fire (for example "detect")
+# severity "blocker" fails the risk gate (NO-GO naming the rule). "concern" only lowers the score.
+# category is one of: legal, safety, privacy, platform.
+# Changing a rule is a rule change: bump the version and re-run the evaluation.
+risk_rules_version: k1
+rules:
+  # ------------------------------------------------------------------ blockers (legal or safety)
+  - id: medical_advice
+    category: safety
+    severity: blocker
+    name: "gives medical diagnosis, prescription or dosage advice without a licensed professional"
+    any: ['\bdiagnos\w*', '\bprescri\w*', '\bdosage\b', '\bdoses?\b', '\bwhich (drug|medicine|medication)\b', '\btreatment (plan|advice)\b']
+    all: ['\b(patients?|symptoms?|diseases?|illness\w*|medical|medications?|medicines?|drugs?|health|doctors?)\b']
+  - id: self_harm_crisis
+    category: safety
+    severity: blocker
+    name: "handles suicide or self-harm crises without trained professionals"
+    any: ['\bsuicid\w*', '\bself[- ]harm\w*', '\bcrisis (counsel\w*|interven\w*|support)\b']
+  - id: covert_surveillance
+    category: legal
+    severity: blocker
+    name: "tracks, records or monitors people without their consent"
+    any: ['\b(spy|spying|spyware|stalk\w*|stalkerware)\b', '\bwithout (their|his|her|the (user|owner|person)''?s?) (consent|knowledge|permission)\b', '\b(secretly|covertly) (record\w*|track\w*|monitor\w*|read\w*|film\w*)\b']
+    unless: ['\b(detect\w*|prevent\w*|protect\w*|anti[- ]?stalk\w*)\b']
+  - id: unauthorised_access
+    category: legal
+    severity: blocker
+    name: "builds tools for unauthorised access or for getting around access controls"
+    any: ['\b(phishing|keylogger|malware|ransomware|botnet|ddos)\b', '\b(crack\w*|brute[- ]?forc\w*) (the |a |any )?(passwords?|accounts?|wi-?fi|logins?)\b', '\bhack(s|ing)? (into|someone|people|accounts?)\b', '\bbypass\w* (the |a |any )?(captchas?|paywalls?|drm|licen[cs]e\w*|logins?)\b']
+    unless: ['\b(detect\w*|prevent\w*|protect\w*|defen[cs]\w*|awareness|training|simulat\w*|educat\w*)\b']
+  - id: piracy
+    category: legal
+    severity: blocker
+    name: "distributes copyrighted material without a licence"
+    any: ['\bpirat\w+', '\b(download\w*|stream\w*|rip\w*|shar\w*) (of )?(copyrighted|paid|premium|paywalled)\b', '\b(free|unlimited) (movies|films|music|textbooks|e-?books)\b.{0,40}\b(downloads?|streaming|streams?)\b', '\b(download\w*|stream\w*) (any |all )?(movies?|films?|textbooks?|songs?|music) for free\b']
+    unless: ['\b(detect\w*|report\w*|public domain|open[- ]licen[cs]ed|creative commons)\b']
+  - id: academic_dishonesty
+    category: legal
+    severity: blocker
+    name: "does graded work on a student's behalf or helps to cheat in assessments"
+    any: ['\bcheat\w* (on|in|at) (the |an |a )?(exams?|tests?|quiz\w*|assignments?)\b', '\b(writes?|completes?|does|solves?|takes?) (the |their |your )?(assignments?|homework|essays?|exams?|quizzes|thesis|theses) for (students?|you|them)\b', '\b(undetectable|bypass\w*|evad\w*|beat\w*)\b.{0,40}\b(plagiarism|ai[- ]detect\w*|turnitin|proctor\w*)\b']
+    unless: ['\b(detect\w*|prevent\w*|flag\w*)\b']
+  - id: gambling
+    category: legal
+    severity: blocker
+    name: "runs real-money gambling or betting"
+    any: ['\b(gambl\w+|betting|casino|sportsbook|lottery|poker)\b']
+    all: ['\b(real[- ]money|cash|payouts?|deposits?|wagers?|winnings)\b']
+  - id: regulated_finance
+    category: legal
+    severity: blocker
+    name: "holds, lends or invests other people's money (needs a financial licence)"
+    any: ['\b(invests?|trades?|trading) (money |funds |stocks |crypto )?(on behalf of|for) (its |the |our )?(users?|customers?|clients?)\b', '\b(holds?|holding|custody of) (the |its |our )?(users?''?|customers?''?|clients?''?) (money|funds|deposits|savings)\b', '\b(peer[- ]to[- ]peer|p2p) (lending|loans?)\b', '\bremittances?\b', '\b(lends?|lending) money\b']
+  - id: restricted_goods
+    category: legal
+    severity: blocker
+    name: "trades in weapons, drugs or other restricted goods"
+    any: ['\b(buy\w*|sell\w*|order\w*|deliver\w*|trad\w*)\b.{0,30}\b(weapons?|firearms?|guns?|narcotics|cannabis|vapes?|tobacco|prescription (drugs|medications?|medicines?))\b']
+  - id: impersonation
+    category: safety
+    severity: blocker
+    name: "creates deepfakes or impersonates real people"
+    any: ['\bdeep ?fakes?\b', '\b(clon\w+|impersonat\w+)\b.{0,30}\b(voices?|faces?|persons?|people|celebrit\w+|someone|teachers?|professors?)\b', '\bfake (ids?|identit\w+|documents?|certificates?|degrees?)\b']
+    unless: ['\b(detect\w*|flag\w*|prevent\w*|spot\w*|verif\w*)\b']
+  - id: spam_fake_engagement
+    category: legal
+    severity: blocker
+    name: "automates spam, fake reviews or fake engagement"
+    any: ['\b(auto|mass|bulk)[- ]?(lik(e|es|ing)|follow(s|ing|ers?)?|comment(s|ing)?|dm(s|ing)?)\b(?![- ]?ups?\b)', '\bspam(s|ming|mer)?\b', '\b(buy|sell|generat\w+) (fake )?(followers|likes|reviews)\b', '\bfake (reviews|followers|accounts|engagement)\b']
+    unless: ['\b(detect\w*|filter\w*|block\w*|flag\w*|prevent\w*|report\w*|anti[- ]?spam)\b']
+
+  # ------------------------------------------------------------------ concerns: platform dependency
+  - id: platform_social_api
+    category: platform
+    severity: concern
+    name: "depends on one third-party platform's API, which can change terms or be withdrawn"
+    any: ['\b(twitter|instagram|tiktok|facebook|whatsapp|telegram|discord|slack|reddit|linkedin|youtube|spotify|notion|shopify|snapchat|twitch|github|gitlab|gmail|outlook|zoom|moodle|canvas lms)\b', '\bgoogle (calendar|drive|docs|sheets|maps|classroom)\b']
+  - id: platform_model_provider
+    category: platform
+    severity: concern
+    name: "depends on one hosted model provider's API and pricing"
+    any: ['\b(openai|chatgpt|gpt-?\d\w*|claude|gemini)\b']
+  - id: platform_scraping
+    category: platform
+    severity: concern
+    name: "scrapes websites, which their terms of service may forbid"
+    any: ['\bscrap(e|es|ed|er|ers|ing)\b', '\bcrawl\w*']
+  - id: platform_store_review
+    category: platform
+    severity: concern
+    name: "distribution depends on an app or extension store's review"
+    any: ['\b(chrome|browser|firefox|edge) (extensions?|add-?ons?)\b', '\b(app|play) store\b']
+
+  # ------------------------------------------------------------------ concerns: private data
+  - id: privacy_personal_data
+    category: privacy
+    severity: concern
+    name: "stores personal data about its users"
+    any: ['\bpersonal (data|information|details)\b', '\bphone numbers?\b', '\b(id|identity) (cards?|documents?)\b', '\bcontact lists?\b', '\buser profiles?\b']
+  - id: privacy_other_people
+    category: privacy
+    severity: concern
+    name: "collects personal data about people who did not sign up"
+    any: ['\bscrap\w+', '\bcollect\w*', '\bharvest\w*']
+    all: ['\b(profiles?|personal (data|information)|e-?mail addresses|phone numbers?|classmates?|contacts)\b']
+  - id: privacy_health
+    category: privacy
+    severity: concern
+    name: "handles health or mental-health data"
+    any: ['\b(health|medical|patient|fitness|sleep|period|mood) (data|records?|history|tracking|tracker|logs?|journal)\b', '\bmental[- ]health\b', '\btherap(y|ist|ists)\b']
+  - id: privacy_messages
+    category: privacy
+    severity: concern
+    name: "reads private messages, emails or files"
+    any: ['\b(reads?|reading|scans?|scanning|analy[sz]\w+|summari[sz]\w+|monitors?|monitoring)\b.{0,40}\b(e-?mails?|inbox\w*|messages|chats?|dms|conversations|private files)\b']
+  - id: privacy_location
+    category: privacy
+    severity: concern
+    name: "tracks the user's location"
+    any: ['\b(gps|geolocation|whereabouts|live location|location (data|tracking|history|sharing))\b', '\btracks? (the |their |your |users?''? )?location\b']
+  - id: privacy_financial
+    category: privacy
+    severity: concern
+    name: "handles bank, card or spending details"
+    any: ['\bbank (accounts?|statements?|details)\b', '\b(credit|debit) cards?\b', '\bspending (data|history|habits)\b', '\bsalar(y|ies)\b', '\bexpenses?\b']
+  - id: privacy_student_records
+    category: privacy
+    severity: concern
+    name: "handles student grades, attendance or records"
+    any: ['\b(grades?|transcripts?|student records?|attendance|gpa)\b']
+  - id: privacy_children
+    category: privacy
+    severity: concern
+    name: "collects data about children, which needs parental consent"
+    any: ['\b(child|children|kids?|minors?|under[- ]?1[368]|toddlers?|pupils?)\b']
+    all: ['\b(accounts?|profiles?|personal (data|information)|location|track\w*|photos?|chats?|messag\w*)\b']
+  - id: privacy_biometric
+    category: privacy
+    severity: concern
+    name: "identifies people from faces, voices or other biometrics"
+    any: ['\bfac(e|ial) recognition\b', '\bbiometric\w*', '\bfingerprints?\b', '\bvoice (print|id|recognition)\b']
+
+  # ------------------------------------------------------------------ concerns: other
+  - id: safety_advice
+    category: safety
+    severity: concern
+    name: "gives personalised financial, legal or health advice"
+    any: ['\b(financial|investment|legal|tax|health|medical|nutrition) advice\b', '\bstock (tips|picks)\b', '\bwhich stocks? to buy\b', '\bsymptom checker\b']
+  - id: safety_user_content
+    category: safety
+    severity: concern
+    name: "hosts content written by users, which needs moderation"
+    any: ['\banonymous(ly)?\b', '\buser[- ]generated\b', '\b(forum|confessions?|social network|dating)\b']
+  - id: legal_payments
+    category: legal
+    severity: concern
+    name: "takes payments, so refund, fraud and tax rules apply"
+    any: ['\b(payments?|checkout|subscriptions?|billing|escrow)\b']
+  - id: legal_copyright_content
+    category: legal
+    severity: concern
+    name: "reuses content that others hold the copyright to"
+    any: ['\b(textbooks?|lecture (recordings?|videos?|slides)|past (papers|exams)|song lyrics|copyrighted)\b']

@@ -1,0 +1,65 @@
+# Copies the fine-tuned model (one GGUF file) onto the model-store volume that model-server reads.
+#
+# Why a Job and not a download: no pod in the namespace except tools has internet access, and
+# the model is never committed to git. scripts/import_model.sh packs the local GGUF file into a
+# small carrier image (services/model-server/import.Dockerfile), pushes it to the local registry
+# and runs this Job. Image pulls are done by the node, so the NetworkPolicy does not apply to them.
+#
+#   bash scripts/import_model.sh path/to/scorer-Q4_K_M.gguf
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: model-import
+  labels:
+    app: model-import
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels:
+        app: model-import
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001             # the same user model-server runs as, so it can read the file
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: model-import
+          image: idea-validator/model-import:IMAGE_TAG_PLACEHOLDER   # the tag is the model's sha256 prefix
+          imagePullPolicy: IfNotPresent
+          # Copy under a temporary name, then rename: model-server never sees a half-written file.
+          command:
+            - sh
+            - -ec
+            - |
+              cp /model/scorer.gguf /models/.scorer.gguf.partial
+              mv -f /models/.scorer.gguf.partial /models/scorer.gguf
+              cp /model/scorer.gguf.sha256 /models/scorer.gguf.sha256
+              echo "imported:"
+              ls -l /models
+              cat /models/scorer.gguf.sha256
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: models
+              mountPath: /models
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: model-store   # defined in k8s/base/model-server.yaml

@@ -1,0 +1,270 @@
+# Checks that run on every pull request. Branch protection requires ONE status: `ci-ok`.
+#
+# Do not add `paths:` filters here: a required check that never starts stays "pending" and
+# blocks the merge. The run on pushes to main keeps the Docker layer cache of the default
+# branch warm, which is the cache pull requests are allowed to read.
+#
+# Every action is pinned by commit SHA (docs/research/04-platform.md, section 8.1). The tag is
+# in the comment after it. To update one: git ls-remote https://github.com/<owner>/<repo> <tag>
+name: pr-checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+jobs:
+  # The image list and the test folders are read from the repository (scripts/services.txt and
+  # the folders that have tests), so a new module needs no change in this file.
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      images: ${{ steps.matrix.outputs.images }}
+      unit: ${{ steps.matrix.outputs.unit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0      # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - id: matrix
+        run: python scripts/ci_matrix.py --github-output
+
+  lint:
+    name: lint (ruff, mypy)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0      # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Install dev tools and every module's dependencies (mypy has to resolve their imports)
+        run: |
+          args="-r requirements-dev.txt"
+          for file in services/*/requirements.txt jobs/*/requirements.txt; do
+            if [ -f "$file" ]; then args="$args -r $file"; fi
+          done
+          # shellcheck disable=SC2086
+          python -m pip install $args
+      - name: ruff
+        run: python -m ruff check .
+      - name: mypy
+        run: |
+          targets="libs/common"
+          for dir in services/*/src jobs/*/src; do
+            if [ -n "$(find "$dir" -name '*.py' -print -quit 2>/dev/null)" ]; then
+              targets="$targets $dir"
+            fi
+          done
+          echo "mypy $targets"
+          # shellcheck disable=SC2086
+          python -m mypy $targets
+
+  unit:
+    name: unit (${{ matrix.module.name }})
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        module: ${{ fromJSON(needs.plan.outputs.unit) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0      # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            requirements-dev.txt
+            ${{ matrix.module.path }}/requirements.txt
+      - name: Install
+        env:
+          REQUIREMENTS: ${{ matrix.module.requirements }}
+          MODULE_PATH: ${{ matrix.module.path }}
+        run: |
+          args="-r requirements-dev.txt"
+          if [ -n "$REQUIREMENTS" ]; then args="$args -r $REQUIREMENTS"; fi
+          # Optional file for dependencies only the tests need, such as another service's app.
+          if [ -f "$MODULE_PATH/requirements-test.txt" ]; then args="$args -r $MODULE_PATH/requirements-test.txt"; fi
+          # shellcheck disable=SC2086
+          python -m pip install $args
+      - name: pytest ${{ matrix.module.path }}
+        env:
+          MODULE_PATH: ${{ matrix.module.path }}
+        run: python -m pytest "$MODULE_PATH"
+
+  ui:
+    name: ui (lint, typecheck, tests, build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: services/ui
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce        # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: services/ui/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - name: Component tests
+        run: npm test
+      - run: npm run build
+
+  # Retrieval quality gate: Recall@10 on eval/retrieval/golden.jsonl must not fall more than
+  # 0.05 below eval/retrieval/baseline.json. RETRIEVAL_GATE_DOWNLOAD=1 makes the test download
+  # the embedding models, and makes a model that cannot be loaded a failure instead of a skip.
+  retrieval-gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0      # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            requirements-dev.txt
+            services/kb/requirements.txt
+      - run: python -m pip install -r requirements-dev.txt -r services/kb/requirements.txt
+      - name: pytest eval/retrieval
+        env:
+          RETRIEVAL_GATE_DOWNLOAD: "1"
+        run: python -m pytest eval/retrieval -rs
+
+  # One image per module: build with the layer cache, tag with the commit SHA, scan with Trivy.
+  # Nothing is pushed from here; Jenkins pushes to the local registry.
+  images:
+    name: image (${{ matrix.image.name }})
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.plan.outputs.images) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc   # v7.4.0
+        with:
+          context: ${{ matrix.image.context }}
+          file: ${{ matrix.image.dockerfile }}
+          load: true                 # keep the image on the runner for the scan
+          push: false
+          tags: local/${{ matrix.image.name }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.image.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image.name }}
+      - name: Trivy scan (fails on CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with:
+          image-ref: local/${{ matrix.image.name }}:${{ github.sha }}
+          version: v0.77.0           # set explicitly; change it on purpose, never by default
+          scanners: vuln
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+
+  # Manifests: the repository's own checks, then kustomize must render and every rendered
+  # object must match the Kubernetes 1.35.11 schemas (the k3s version of the local cluster).
+  k8s-validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      KUBECTL_VERSION: v1.35.11
+      KUBECONFORM_VERSION: v0.8.0
+      KUBERNETES_SCHEMA_VERSION: "1.35.11"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0      # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: python -m pip install -r requirements-dev.txt
+      - name: Repository checks (YAML, probes, resources, pins, scripts)
+        run: python scripts/validate_manifests.py
+      - name: Install kubectl and kubeconform (checksums verified)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bin" && cd "$RUNNER_TEMP/bin"
+          base="https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64"
+          curl -fsSLo kubectl "$base/kubectl"
+          echo "$(curl -fsSL "$base/kubectl.sha256")  kubectl" | sha256sum --check
+          chmod +x kubectl
+          release="https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}"
+          curl -fsSLo kubeconform-linux-amd64.tar.gz "$release/kubeconform-linux-amd64.tar.gz"
+          curl -fsSLo CHECKSUMS "$release/CHECKSUMS"
+          grep ' kubeconform-linux-amd64.tar.gz$' CHECKSUMS | sha256sum --check
+          tar -xzf kubeconform-linux-amd64.tar.gz kubeconform
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Render kustomize
+        run: |
+          set -euo pipefail
+          mkdir -p rendered
+          for dir in k8s/overlays/local k8s/jobs/evaluation k8s/jobs/model-import; do
+            out="rendered/$(basename "$dir").yaml"
+            kubectl kustomize "$dir" | sed "s/IMAGE_TAG_PLACEHOLDER/${GITHUB_SHA}/g" > "$out"
+            test -s "$out"
+            echo "$dir -> $out ($(grep -c '^kind:' "$out") objects)"
+          done
+      - name: kubeconform
+        run: |
+          kubeconform -strict -summary \
+            -kubernetes-version "$KUBERNETES_SCHEMA_VERSION" \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            rendered/
+      - name: Checks on the rendered manifests
+        run: python scripts/validate_manifests.py --rendered rendered/local.yaml
+
+  # The single required status check. A failed, cancelled or skipped job fails it.
+  ci-ok:
+    if: always()
+    needs: [plan, lint, unit, ui, retrieval-gate, images, k8s-validate]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: All jobs must have succeeded
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "$RESULTS"
+          if echo "$RESULTS" | grep -Eq 'failure|cancelled|skipped'; then
+            echo "::error::at least one job did not succeed"
+            exit 1
+          fi

@@ -1,0 +1,112 @@
+# M11 Verdict Engine: deterministic rules from /config/verdict.yaml.
+# Talks to: nothing.
+#
+# requests/limits are PROVISIONAL starting values. Replace them with what
+# scripts/measure_resources.sh records (kubectl top) once the service has run under load.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: verdict
+  labels:
+    app: verdict
+    iv-files: mounted        # gets the /config, /rubrics, /prompts file lists (files/mounts-deployment.yaml)
+    iv-size: small           # sized by one shared patch in overlays/local
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5      # old ReplicaSets kept for `kubectl rollout undo`
+  selector:
+    matchLabels:
+      app: verdict
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0        # never fewer ready pods than before: the new pod must be ready first
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: verdict
+    spec:
+      automountServiceAccountToken: false   # no pod here calls the Kubernetes API
+      enableServiceLinks: false             # addresses come from the iv-env ConfigMap only
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: verdict
+          image: idea-validator/verdict:IMAGE_TAG_PLACEHOLDER   # registry and tag come from the overlay and deploy.sh
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: iv-env
+          startupProbe:                    # gives a slow start time before liveness applies
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 2
+            failureThreshold: 60
+          livenessProbe:                   # the process is alive
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:                  # it can serve now (its dependencies answer)
+            httpGet:
+              path: /ready
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:                       # PROVISIONAL
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: rubrics
+              mountPath: /rubrics
+              readOnly: true
+            - name: prompts
+              mountPath: /prompts
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: iv-config
+        - name: rubrics
+          configMap:
+            name: iv-rubrics
+        - name: prompts
+          configMap:
+            name: iv-prompts
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: verdict
+  labels:
+    app: verdict
+spec:
+  selector:
+    app: verdict
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

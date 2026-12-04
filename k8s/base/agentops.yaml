@@ -1,0 +1,139 @@
+# M13 AgenticOps: traces, cost, drift, dashboard. Trace files live on a PersistentVolumeClaim.
+# Talks to: postgres, redis, trace volume.
+#
+# requests/limits are PROVISIONAL starting values. Replace them with what
+# scripts/measure_resources.sh records (kubectl top) once the service has run under load.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agentops
+  labels:
+    app: agentops
+    iv-files: mounted        # gets the /config, /rubrics, /prompts file lists (files/mounts-deployment.yaml)
+    iv-size: small           # sized by one shared patch in overlays/local
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5      # old ReplicaSets kept for `kubectl rollout undo`
+  selector:
+    matchLabels:
+      app: agentops
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0        # never fewer ready pods than before: the new pod must be ready first
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: agentops
+    spec:
+      automountServiceAccountToken: false   # no pod here calls the Kubernetes API
+      enableServiceLinks: false             # addresses come from the iv-env ConfigMap only
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: agentops
+          image: idea-validator/agentops:IMAGE_TAG_PLACEHOLDER   # registry and tag come from the overlay and deploy.sh
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: iv-env
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: iv-secrets         # created by scripts/create_secrets.sh, never committed
+                  key: DATABASE_URL
+          startupProbe:                    # gives a slow start time before liveness applies
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 2
+            failureThreshold: 60
+          livenessProbe:                   # the process is alive
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:                  # it can serve now (its dependencies answer)
+            httpGet:
+              path: /ready
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:                       # PROVISIONAL
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: rubrics
+              mountPath: /rubrics
+              readOnly: true
+            - name: prompts
+              mountPath: /prompts
+              readOnly: true
+            - name: traces
+              mountPath: /data/traces      # TRACE_DIR
+      volumes:
+        - name: config
+          configMap:
+            name: iv-config
+        - name: rubrics
+          configMap:
+            name: iv-rubrics
+        - name: prompts
+          configMap:
+            name: iv-prompts
+        - name: traces
+          persistentVolumeClaim:
+            claimName: agentops-traces
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agentops
+  labels:
+    app: agentops
+spec:
+  selector:
+    app: agentops
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+---
+# One file per run: traces/<run_id>.jsonl. local-path is the default StorageClass on k3s.
+# With one node, the old and the new pod can both mount this ReadWriteOnce claim during a rolling update.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: agentops-traces
+  labels:
+    app: agentops
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi

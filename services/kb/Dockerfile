@@ -11,6 +11,8 @@ ENV FASTEMBED_CACHE_PATH=/models
 RUN PYTHONPATH=/install/lib/python3.12/site-packages:/src python -m iv_kb.embed
 
 FROM python:3.12.10-slim-bookworm
+# OS security updates published after the base image was built. The CI scan fails on CRITICAL.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 RUN useradd --create-home --uid 10001 app
 WORKDIR /app
 # HF_HUB_OFFLINE makes fastembed read the baked-in models only and never call Hugging Face.

@@ -1,0 +1,6 @@
+# These files run on Linux (inside WSL or the Jenkins container): always LF.
+*.sh        text eol=lf
+*.txt       text eol=lf
+*.yml       text eol=lf
+*.yaml      text eol=lf
+Dockerfile  text eol=lf

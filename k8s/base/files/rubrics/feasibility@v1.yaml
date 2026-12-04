@@ -1,0 +1,81 @@
+# Rubric: Feasibility. One file per version. A change to anchors, blend or feature_score is a new file (@v2).
+dimension: feasibility
+version: 1
+scale: 0-5   # higher is better for the student: 5 means it fits hours, skills and compute with margin
+question: "Can this student build it with the hours, skills and compute in the profile?"
+anchors:
+  0: "Out of reach: the effort is several times the hours available, or it needs compute the student does not have."
+  1: "The effort clearly exceeds the hours available (by more than a quarter), or most of the needed skills are missing."
+  2: "The effort is about equal to the hours available with no margin, and several needed skills are new."
+  3: "It fits the hours with a small margin (under 20 percent), one or two skills are new, and the compute fits."
+  4: "It fits with a comfortable margin (20 to 40 percent), the student has most of the skills, and the compute fits."
+  5: "It fits the hours, skills and compute with a wide margin (over 40 percent spare) and nearly all skills are known."
+# Computed in code by the feasibility_learning scorer (M9) from config/effort.yaml, never by a model.
+#   effort_hours        build effort: component hours summed, raised for needed skills the student lacks
+#   total_hours         hours_per_week x weeks_available x team_size from the profile
+#   hours_margin_ratio  (total_hours - effort_hours) / total_hours, negative when the effort does not fit
+#   skill_coverage      share of the needed skills the student already has (0 to 1)
+#   compute_fit         1 when the profile's compute covers what the components need, otherwise 0
+features: [effort_hours, total_hours, hours_margin_ratio, skill_coverage, compute_fit]
+output_schema:
+  score: "number from 0 to 5"
+  confidence: "number from 0 to 1"
+  evidence_ids: "non-empty list of ids copied from the evidence supplied"
+  reason: "one sentence saying what the cited evidence shows"
+# final score = round to the nearest 0.5 of (model x model judgment + features x feature score)
+blend: {model: 0.4, features: 0.6}
+feature_score:
+  formula: >-
+    5 x sum(weight x value). Each feature is mapped to a value between 0 and 1 by straight lines
+    between the listed [feature, value] points. A feature that could not be computed is left out
+    and the remaining weights are rescaled. Caps then limit the result.
+  terms:
+    - {feature: hours_margin_ratio, weight: 0.60, points: [[-1.0, 0.0], [-0.25, 0.2], [0.0, 0.45], [0.2, 0.7], [0.4, 0.9], [0.6, 1.0]]}
+    - {feature: skill_coverage,     weight: 0.25, points: [[0, 0.0], [1, 1.0]]}
+    - {feature: compute_fit,        weight: 0.15, points: [[0, 0.0], [1, 1.0]]}
+  caps:
+    - {feature: hours_margin_ratio, below: 0, max_score: 2.0}   # the effort does not fit the hours
+    - {feature: compute_fit,        below: 1, max_score: 2.5}   # needs compute the student lacks
+examples:
+  - level: 0
+    idea: "Train a new large language model from scratch that beats the leading chat assistants."
+    evidence:
+      - {evidence_id: "hn_1001#c0", quote: "Pre-training our 7B model took 64 GPUs for three weeks and a team of nine."}
+    features: {effort_hours: 900, total_hours: 120, hours_margin_ratio: -6.5, skill_coverage: 0.2, compute_fit: 0}
+    profile: {skills: [python], total_hours: 120, compute: laptop, goal: course_project}
+    output: {score: 0, confidence: 0.9, evidence_ids: ["hn_1001#c0"], reason: "A comparable build needed dozens of GPUs and a team for weeks, far beyond 120 hours on a laptop."}
+  - level: 1
+    idea: "A two-sided marketplace with payments, chat and a mobile app for campus tutoring."
+    evidence:
+      - {evidence_id: "yc_2210#c0", quote: "TutorLane took four engineers six months to ship payments, chat and both mobile apps."}
+    features: {effort_hours: 330, total_hours: 180, hours_margin_ratio: -0.83, skill_coverage: 0.25, compute_fit: 1}
+    profile: {skills: [python, sql], total_hours: 180, compute: laptop, goal: portfolio}
+    output: {score: 1, confidence: 0.8, evidence_ids: ["yc_2210#c0"], reason: "A similar product took a team months, and the estimate is almost double the hours available with most skills missing."}
+  - level: 2
+    idea: "A web app that answers questions over course notes with retrieval, accounts and a chat interface."
+    evidence:
+      - {evidence_id: "gh_3301#c0", quote: "notes-qa: retrieval over PDFs with a chat UI. The author reports about 150 hours for the first version."}
+    features: {effort_hours: 185, total_hours: 180, hours_margin_ratio: -0.03, skill_coverage: 0.4, compute_fit: 1}
+    profile: {skills: [python, sql], total_hours: 180, compute: laptop, goal: portfolio}
+    output: {score: 2, confidence: 0.7, evidence_ids: ["gh_3301#c0"], reason: "A similar build took about 150 hours for someone who knew the stack, which leaves this student no margin."}
+  - level: 3
+    idea: "A command-line tool that summarises a week of git commits into a changelog with a hosted model."
+    evidence:
+      - {evidence_id: "gh_4120#c1", quote: "changelog-ai: a single Python script plus one API call. Built over three weekends."}
+    features: {effort_hours: 105, total_hours: 120, hours_margin_ratio: 0.13, skill_coverage: 0.67, compute_fit: 1}
+    profile: {skills: [python, git], total_hours: 120, compute: laptop, goal: course_project}
+    output: {score: 3, confidence: 0.7, evidence_ids: ["gh_4120#c1"], reason: "A comparable tool was built in three weekends, so it fits with a small margin and one new skill."}
+  - level: 4
+    idea: "A dashboard that charts a student's own study hours from a CSV export."
+    evidence:
+      - {evidence_id: "gh_5099#c0", quote: "study-charts: a small web app with a CSV upload and four charts. Weekend project."}
+    features: {effort_hours: 80, total_hours: 120, hours_margin_ratio: 0.33, skill_coverage: 0.8, compute_fit: 1}
+    profile: {skills: [python, javascript, sql], total_hours: 120, compute: laptop, goal: course_project}
+    output: {score: 4, confidence: 0.8, evidence_ids: ["gh_5099#c0"], reason: "A similar app was a weekend project and the student has most of the skills, leaving about a third of the hours spare."}
+  - level: 5
+    idea: "A static page that lists the department's office hours from a JSON file."
+    evidence:
+      - {evidence_id: "gh_6200#c0", quote: "office-hours-page: one HTML file and a JSON list, deployed on free static hosting in an afternoon."}
+    features: {effort_hours: 30, total_hours: 240, hours_margin_ratio: 0.88, skill_coverage: 1.0, compute_fit: 1}
+    profile: {skills: [html, css, javascript], total_hours: 240, compute: laptop, goal: course_project}
+    output: {score: 5, confidence: 0.9, evidence_ids: ["gh_6200#c0"], reason: "A comparable page was built in an afternoon with skills the student already has, a small fraction of the hours available."}

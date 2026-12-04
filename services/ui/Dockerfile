@@ -14,13 +14,19 @@ COPY src ./src
 # public/config.js is the development copy. It must not reach the image.
 RUN npm run build && rm dist/config.js
 
-FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+# Official nginx image, pinned by digest. The nginx-unprivileged variant had no build with the
+# 1.30.7 security fixes when this was written, so the official image is made unprivileged here:
+# docker/nginx-main.conf drops the "user" directive and keeps the pid and temp files in /tmp.
+FROM nginx:1.30.8-alpine3.24@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
+# OS security updates published after the base image was built. The CI scan fails on CRITICAL.
+RUN apk upgrade --no-cache
+COPY --chmod=0644 docker/nginx-main.conf /etc/nginx/nginx.conf
 COPY --chmod=0644 docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --chmod=0644 docker/security-headers.conf /etc/nginx/security-headers.conf
 COPY --chmod=0755 docker/40-write-config.sh /docker-entrypoint.d/40-write-config.sh
 COPY --from=build /app/dist /usr/share/nginx/html
-# The base image already runs as the unprivileged nginx user. Stated by number so that
-# Kubernetes can check runAsNonRoot. Everything written at run time goes to /tmp.
+# uid 101 is the image's nginx user. Stated by number so that Kubernetes can check
+# runAsNonRoot. Everything written at run time goes to /tmp.
 USER 101
 EXPOSE 8080
 # Probes: GET /health on port 8080 returns 200.
