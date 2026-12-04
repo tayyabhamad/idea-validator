@@ -14,3 +14,5 @@ traces
 jobs/finetune/output
 *.gguf
 *.safetensors
+tools
+logs

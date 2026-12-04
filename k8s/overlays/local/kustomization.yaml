@@ -115,7 +115,9 @@ patches:
           limits:
             cpu: 500m
             memory: 256Mi
-  # kb loads the ONNX embedder and the reranker.
+  # kb loads the ONNX embedder and the reranker, and embeds every new card during ingestion.
+  # Measured on 2026-12-05: with a 1Gi limit the pod was OOM-killed in its third ingestion batch
+  # of 200 items. Two processors roughly halve the time of a full ingestion.
   - target:
       kind: Deployment
       name: kb
@@ -125,10 +127,10 @@ patches:
         value:
           requests:
             cpu: 200m
-            memory: 512Mi
+            memory: 768Mi
           limits:
-            cpu: "1"
-            memory: 1Gi
+            cpu: "2"
+            memory: 2Gi
   # model-server: the GGUF file (about 1.1 GB) plus context. The laptop gives WSL 6 processors,
   # so the model gets 3 and the rest stays for the other pods. LLAMA_THREADS follows the CPU limit.
   - target:

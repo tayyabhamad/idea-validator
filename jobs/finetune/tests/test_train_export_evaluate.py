@@ -164,7 +164,28 @@ def test_hosted_call_sends_the_schema_and_reads_the_cost() -> None:
     sent = json.loads(route.calls.last.request.content)
     assert sent["models"] == ["vendor/model", "vendor/spare"] and sent["provider"] == {"require_parameters": True}
     assert sent["response_format"]["json_schema"]["strict"] is True and sent["max_tokens"] == 220
+    assert sent["temperature"] == 0.2 and "reasoning" not in sent
     assert route.calls.last.request.headers["authorization"] == "Bearer sk-secret-123"
+
+
+@respx.mock
+def test_hosted_call_follows_the_tier_settings() -> None:
+    """A tier with temperature: false and reasoning: false (config/models.yaml) changes the request."""
+    route = respx.post(f"{URL}/chat/completions").mock(return_value=httpx.Response(200, json={
+        "choices": [{"message": {"content": "{}"}}], "usage": {"prompt_tokens": 10, "completion_tokens": 1},
+    }))
+    _client(send_temperature=False, reasoning=False).chat(MESSAGES, schema={"type": "object"}, temperature=0.2)
+    sent = json.loads(route.calls.last.request.content)
+    assert "temperature" not in sent and sent["reasoning"] == {"enabled": False}
+
+
+def test_load_tier_reads_the_request_settings() -> None:
+    from iv_finetune.hosted import load_tier
+
+    models = {"tiers": {"agent": {"model": "a/one", "temperature": False, "reasoning": False}, "bulk": {"model": "a/two"}}}
+    agent, bulk = load_tier("agent", models), load_tier("bulk", models)
+    assert (agent.temperature, agent.reasoning) == (False, False)
+    assert (bulk.temperature, bulk.reasoning) == (True, True)
 
 
 @respx.mock

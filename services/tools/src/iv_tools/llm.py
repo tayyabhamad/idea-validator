@@ -149,9 +149,12 @@ class LLMProxy:
         body: dict[str, Any] = {
             "model": tier.model,
             "messages": [message.model_dump() for message in request.messages],
-            "temperature": request.temperature,
             "max_tokens": request.max_tokens,
         }
+        if tier.temperature:
+            body["temperature"] = request.temperature
+        if not tier.reasoning:
+            body["reasoning"] = {"enabled": False}
         if tier.fallbacks:
             body["models"] = tier.models  # tried in this order when the one before fails
         if request.json_schema is not None:

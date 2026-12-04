@@ -46,6 +46,8 @@
   Run split, train, export and evaluate even when their outputs exist.
 .PARAMETER DryRun
   Print the plan and stop. Nothing is installed, written or run.
+.PARAMETER SetupOnly
+  Install the environment (jobs\finetune\.venv) and stop. No dataset, model or key is needed.
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File jobs\finetune\run_all.ps1
@@ -65,7 +67,8 @@ param(
     [switch]$SkipHosted,
     [string]$LlamaCppDir = "",
     [switch]$Force,
-    [switch]$DryRun
+    [switch]$DryRun,
+    [switch]$SetupOnly
 )
 
 Set-StrictMode -Version 2.0
@@ -230,6 +233,12 @@ else {
     Add-Step "evaluate" $false "not part of the default run: start it with -Evaluate after the hand-checking" "-"
 }
 
+if ($SetupOnly) {
+    foreach ($step in $steps) {
+        if ($step.Name -ne "setup") { $step.Run = $false; $step.Why = "-SetupOnly: only the environment is installed" }
+    }
+}
+
 Write-Host ""
 Write-Host "Fine-tuning pipeline: plan (durations are rough estimates, not measurements)"
 foreach ($step in $steps) {
@@ -243,7 +252,7 @@ Write-Host ""
 
 $problems = @()
 $buildStep = $steps | Where-Object { $_.Name -eq "build dataset" }
-if (-not $haveDataset -and -not $BuildDataset) {
+if (-not $haveDataset -and -not $BuildDataset -and -not $SetupOnly) {
     $problems += "data\all.jsonl is missing. Building it calls a hosted model and costs money, so it is never done by default. Start again with: -BuildDataset -CostCapUsd <usd> -Snapshot <cards.jsonl.gz>"
 }
 if ($buildStep.Run) {
@@ -319,7 +328,7 @@ foreach ($step in $steps) {
 
 Write-Log ""
 Write-Log ("All steps finished in {0:n1} min." -f ((Get-Date) - $started).TotalMinutes)
-if (-not $Evaluate) {
+if (-not $Evaluate -and -not $SetupOnly) {
     Write-Log "Next: fill jobs\finetune\review\review_sheet.csv, run 'python -m iv_finetune.review import --sheet <file>', then this script with -Evaluate."
 }
 Write-Log "log: $LogFile"

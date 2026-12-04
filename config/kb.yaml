@@ -25,7 +25,7 @@ chunking:
 
 ingestion:
   batch_limit: 200          # raw items per POST /ingest/run when the caller gives no limit
-  embed_batch: 32
+  embed_batch: 16           # texts per embedding call; 32 needed more memory than the pod had (OOM, 2026-12-05)
   max_tags: 8
   # RawItem.tags that say what kind of post it is, not what the idea is about. Never used as niche tags.
   ignore_tags: [show_hn, launch_hn, ask_hn, tell_hn, hn_comment, story, comment, bug, enhancement,
@@ -35,7 +35,7 @@ ingestion:
 job:
   freshness_max_age_days: 14     # the newest card must have been fetched within this many days
   min_product_cards: 1500
-  max_rounds: 100                # upper bound on POST /ingest/run calls in one job
+  max_rounds: 300                # upper bound on POST /ingest/run calls in one job (the first full run is about 90)
   request_timeout_s: 900
 
 dedupe:

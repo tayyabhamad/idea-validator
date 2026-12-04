@@ -78,7 +78,9 @@ async def test_success_reads_usage_and_cost_and_traces_the_call(env, web: respx.
     sent = json.loads(route.calls.last.request.content)
     assert sent["model"] == PRIMARY and sent["models"] == [PRIMARY, FALLBACK]  # tier "agent" in config/models.yaml
     assert sent["messages"] == REQUEST["messages"]
-    assert (sent["temperature"], sent["max_tokens"]) == (0.2, 300)
+    # Tier "agent" has temperature: false and reasoning: false in config/models.yaml.
+    assert "temperature" not in sent and sent["max_tokens"] == 300
+    assert sent["reasoning"] == {"enabled": False}
     assert sent["provider"] == {"require_parameters": True}
     fmt = sent["response_format"]
     assert fmt["type"] == "json_schema" and fmt["json_schema"]["name"] == "Judgement" and fmt["json_schema"]["strict"] is True
@@ -93,6 +95,31 @@ async def test_success_reads_usage_and_cost_and_traces_the_call(env, web: respx.
 
     state = (await env.client.get("/budget/run_l")).json()
     assert (state["tokens"], state["steps"], state["pages"], state["cost_usd"]) == (150, 1, 0, 0.000027)
+
+
+async def test_tier_settings_decide_temperature_and_reasoning(env, web: respx.MockRouter) -> None:
+    """config/models.yaml: tier "bulk" keeps the temperature and switches reasoning off."""
+    route = web.post(OPENROUTER).respond(200, json=completion(model="deepseek/deepseek-v4.1-flash-1017"))
+
+    response = await env.client.post("/llm", json={**REQUEST, "tier": "bulk"})
+
+    assert response.status_code == 200
+    sent = json.loads(route.calls.last.request.content)
+    assert sent["temperature"] == 0.2 and sent["reasoning"] == {"enabled": False}
+
+
+def test_tier_settings_default_to_sending_everything() -> None:
+    from iv_tools.config import parse_llm
+
+    models = {"base_url": "https://example.invalid/v1", "tiers": {
+        "agent": {"model": "a/one"},
+        "judge": {"model": "a/two", "temperature": False},
+        "bulk": {"model": "a/three", "reasoning": False},
+    }}
+    tiers = parse_llm(models, {}).tiers
+    assert (tiers["agent"].temperature, tiers["agent"].reasoning) == (True, True)
+    assert (tiers["judge"].temperature, tiers["judge"].reasoning) == (False, True)
+    assert (tiers["bulk"].temperature, tiers["bulk"].reasoning) == (True, False)
 
 
 async def test_plain_text_request_sends_no_response_format(env, web: respx.MockRouter) -> None:
