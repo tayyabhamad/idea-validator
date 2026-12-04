@@ -1,0 +1,14 @@
+fastapi==0.165.1
+pydantic==2.14.4
+uvicorn==0.55.0
+httpx==0.29.0
+redis==8.2.0
+prometheus-client==0.26.0
+pyyaml==6.0.4
+# FastAPI 0.165.1 breaks with opentelemetry-api 1.46 (keyword-only get_logger). Keep this pin.
+opentelemetry-api==1.45.3
+psycopg[binary]==3.3.9
+qdrant-client==1.20.0
+fastembed==0.9.1
+onnxruntime==1.32.0
+numpy==2.5.5

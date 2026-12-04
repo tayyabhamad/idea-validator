@@ -1,0 +1,12 @@
+{
+  "recall@10": 1.0,
+  "mrr@10": 0.9182,
+  "queries": 22,
+  "embedding_model": "BAAI/bge-small-en-v1.5",
+  "sparse_model": "Qdrant/bm25",
+  "reranker": "Xenova/ms-marco-MiniLM-L-6-v2",
+  "corpus_cards": 44,
+  "corpus_sha256": "00f020ea7c40af61e4d7742ea66961d2e5be594a324a524ba81374f83ba7bc8a",
+  "placeholder_corpus": true,
+  "tolerance": 0.05
+}
