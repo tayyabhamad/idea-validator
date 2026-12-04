@@ -62,6 +62,22 @@ def test_freezes_expected_cards_plus_a_stable_sample(
     assert json.loads(capsys.readouterr().out.splitlines()[-1])["expected_cards_missing_from_kb"] == []
 
 
+def test_keeps_near_misses_and_reads_a_gzip_snapshot(tmp_path: Path) -> None:
+    import gzip
+
+    cards = [card(n) for n in range(30)]
+    snapshot = tmp_path / "cards.jsonl.gz"
+    with gzip.open(snapshot, "wt", encoding="utf-8") as file:
+        file.write("".join(json.dumps(c) + "\n" for c in cards))
+    golden = tmp_path / "golden.jsonl"
+    golden.write_text(json.dumps({"qid": "q1", "expected_card_ids": [cards[3]["id"]],
+                                  "near_miss_card_ids": [cards[20]["id"], cards[21]["id"]]}) + "\n", encoding="utf-8")
+    out = tmp_path / "c.jsonl"
+    assert make_corpus.main(["--snapshot", str(snapshot), "--out", str(out), "--golden", str(golden), "--size", "4"]) == 0
+    ids = {json.loads(line)["id"] for line in out.read_text(encoding="utf-8").splitlines()}
+    assert len(ids) == 4 and {cards[3]["id"], cards[20]["id"], cards[21]["id"]} <= ids  # one random distractor
+
+
 def test_reports_expected_cards_the_kb_does_not_have(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(clients, "_shared", None)
     golden = tmp_path / "golden.jsonl"

@@ -35,3 +35,7 @@ eval/retrieval/metrics.json
 # knowledge-base snapshots and logs of the overnight run
 /logs/
 jobs/finetune/logs/
+# the built report and the team block of its cover (names and roll numbers stay out of git)
+docs/report/out/
+docs/report/team.local.md
+docs/report/contribution.local.md

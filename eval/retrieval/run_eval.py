@@ -2,14 +2,16 @@
 
     .venv/Scripts/python.exe eval/retrieval/run_eval.py                     # print and write the metrics
     .venv/Scripts/python.exe eval/retrieval/run_eval.py --update-baseline   # also rewrite baseline.json
+    .venv/Scripts/python.exe eval/retrieval/run_eval.py --ablation          # dense, BM25, fused, fused + rerank
 
 The frozen corpus is indexed in memory (Qdrant local mode) with the real fastembed models, then
 every golden query goes through the same search code the service runs. No server, no model call
 other than the three local ONNX models. The first run downloads those models (about 160 MB).
 
-NOTE: corpus.jsonl is currently a PLACEHOLDER of invented cards (ids `card_ph..`). Replace it with
-`make_corpus.py` after the first real ingestion, rewrite golden.jsonl against real card ids and run
-this script with --update-baseline.
+corpus.jsonl holds 600 real cards frozen from the knowledge-base snapshot of 2026-12-05
+(`make_corpus.py --snapshot data/kb/cards.jsonl.gz --size 600`): every expected card, the near misses
+listed for each query (look-alike cards kept on purpose as hard negatives) and a fixed random sample.
+After a new snapshot, check that the expected cards still exist and rerun with --update-baseline.
 """
 
 from __future__ import annotations
@@ -55,6 +57,7 @@ class GoldenQuery(Model):
     query: str = Field(min_length=1)
     filters: SearchFilters = Field(default_factory=SearchFilters)
     expected_card_ids: list[str] = Field(min_length=1)
+    near_miss_card_ids: list[str] = Field(default_factory=list)  # kept in the corpus as hard negatives
     type: str = ""
     note: str = ""
 
@@ -101,9 +104,47 @@ def build_kb(cards: list[IdeaCard], *, offline: bool = False) -> KnowledgeBase:
     return kb
 
 
-def ranked_cards(kb: KnowledgeBase, query: GoldenQuery, k: int = K) -> tuple[list[str], list[str]]:
+ABLATION = ("dense", "bm25", "fused", "fused+rerank")
+
+
+def one_leg_search(index: Any, leg: str) -> Any:
+    """A replacement for QdrantIndex.search that asks one leg only (dense or bm25), without fusion."""
+    from iv_kb.index_qdrant import DENSE, SPARSE
+    from iv_kb.interfaces import Hit
+    from qdrant_client import models
+
+    def search(query: Any, filters: Any, limit: int, prefetch_limit: int) -> list[Any]:
+        vector = query.dense if leg == "dense" else models.SparseVector(indices=query.sparse_indices, values=query.sparse_values)
+        result = index.client().query_points(
+            collection_name=index.collection, query=vector, using=DENSE if leg == "dense" else SPARSE,
+            query_filter=index._filter(filters), limit=limit, with_payload=["card_id", "evidence_id"],
+        )
+        return [Hit(str(p.payload["evidence_id"]), str(p.payload["card_id"]), float(p.score)) for p in result.points if p.payload]
+
+    return search
+
+
+def ablation(kb: KnowledgeBase, golden: list[GoldenQuery], k: int = K) -> dict[str, dict[str, float]]:
+    """Recall@k and MRR@k of each stage of the search alone, on the same corpus and queries."""
+    fused = kb.index.search
+    table: dict[str, dict[str, float]] = {}
+    try:
+        for mode in ABLATION:
+            kb.index.search = one_leg_search(kb.index, mode) if mode in ("dense", "bm25") else fused  # type: ignore[method-assign]
+            rows = [ranked_cards(kb, query, k, rerank=mode == "fused+rerank")[0] for query in golden]
+            count = max(len(rows), 1)
+            table[mode] = {
+                f"recall@{k}": round(sum(recall_at_k(r, q.expected_card_ids) for r, q in zip(rows, golden, strict=True)) / count, 4),
+                f"mrr@{k}": round(sum(reciprocal_rank(r, q.expected_card_ids) for r, q in zip(rows, golden, strict=True)) / count, 4),
+            }
+    finally:
+        kb.index.search = fused  # type: ignore[method-assign]
+    return table
+
+
+def ranked_cards(kb: KnowledgeBase, query: GoldenQuery, k: int = K, *, rerank: bool = True) -> tuple[list[str], list[str]]:
     """Card ids of the top-k chunks, de-duplicated in rank order, and the evidence ids behind them."""
-    response = kb.search(SearchRequest(query=query.query, top_k=k, filters=query.filters))
+    response = kb.search(SearchRequest(query=query.query, top_k=k, filters=query.filters, rerank=rerank))
     return list(dict.fromkeys(item.card_id for item in response.items)), [i.evidence_id for i in response.items]
 
 
@@ -155,6 +196,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--update-baseline", action="store_true", help="rewrite baseline.json with this run")
     parser.add_argument("--offline", action="store_true", help="never download a model, fail if one is missing")
     parser.add_argument("--out", type=Path, default=METRICS, help="where to write the metrics (JSON)")
+    parser.add_argument("--ablation", action="store_true", help="also measure dense only, BM25 only and fusion without rerank")
     args = parser.parse_args(argv)
 
     cards, golden = load_corpus(), load_golden()
@@ -165,6 +207,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     metrics = evaluate(kb, golden)
     metrics.update(corpus_cards=len(cards), corpus_sha256=corpus_sha256(cards), placeholder_corpus=is_placeholder())
+    if args.ablation:
+        metrics["ablation"] = ablation(kb, golden)
 
     print(f"{'qid':5} {'type':10} {'recall':>6} {'rr':>6}  query")
     for row in metrics["per_query"]:
@@ -172,6 +216,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"\nRecall@{K} (card level) = {metrics[f'recall@{K}']:.4f}   MRR@{K} = {metrics[f'mrr@{K}']:.4f}   "
           f"queries = {metrics['queries']}   corpus = {len(cards)} cards"
           + ("   [PLACEHOLDER corpus]" if metrics["placeholder_corpus"] else ""))
+    for mode, numbers in metrics.get("ablation", {}).items():
+        print(f"  {mode:13} Recall@{K} = {numbers[f'recall@{K}']:.4f}   MRR@{K} = {numbers[f'mrr@{K}']:.4f}")
     args.out.write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
 
     if args.update_baseline:

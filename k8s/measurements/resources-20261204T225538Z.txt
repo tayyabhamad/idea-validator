@@ -1,0 +1,889 @@
+# Resource measurement, namespace idea-validator
+# taken: 2026-12-04T22:55:39Z   samples: 40   interval: 15s
+
+## kubectl top nodes
+NAME                CPU(cores)   CPU(%)   MEMORY(bytes)   MEMORY(%)   
+k3d-idea-server-0   106m         1%       2449Mi          30%         
+
+## sample 1  22:55:39Z  kubectl top pods --containers
+POD                                    NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq              agentops       2m           49Mi            
+analyst-546796f6bc-5llwl               analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g                critic         2m           43Mi            
+gateway-574d487bcf-qh5dt               gateway        2m           49Mi            
+ideation-f5f764844-8ng2s               ideation       2m           39Mi            
+kb-fc5dbb46-92x2b                      kb             2m           519Mi           
+orchestrator-bb5fcc-rvtxr              orchestrator   2m           40Mi            
+postgres-0                             postgres       6m           78Mi            
+profile-54c5f49896-pmcst               profile        2m           77Mi            
+qdrant-0                               qdrant         1m           75Mi            
+redis-0                                redis          6m           38Mi            
+scorer-86d5b4c997-prfmv                scorer         2m           40Mi            
+scout-github-manual-1205035336-96z7p   scout-github   2m           41Mi            
+scouts-8c89848b-g2sp5                  scouts         2m           41Mi            
+tools-667bfb5644-l74s4                 tools          12m          58Mi            
+ui-67d8d48f94-l5cpx                    ui             1m           7Mi             
+validators-647c54797-mt7rx             validators     2m           41Mi            
+verdict-7d7b54fcfd-2rrz2               verdict        2m           40Mi            
+
+## sample 2  22:55:54Z  kubectl top pods --containers
+POD                                    NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq              agentops       2m           49Mi            
+analyst-546796f6bc-5llwl               analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g                critic         2m           43Mi            
+gateway-574d487bcf-qh5dt               gateway        2m           49Mi            
+ideation-f5f764844-8ng2s               ideation       2m           39Mi            
+kb-fc5dbb46-92x2b                      kb             3m           519Mi           
+orchestrator-bb5fcc-rvtxr              orchestrator   2m           40Mi            
+postgres-0                             postgres       8m           78Mi            
+profile-54c5f49896-pmcst               profile        2m           77Mi            
+qdrant-0                               qdrant         1m           75Mi            
+redis-0                                redis          5m           40Mi            
+scorer-86d5b4c997-prfmv                scorer         2m           41Mi            
+scout-github-manual-1205035336-96z7p   scout-github   3m           40Mi            
+scouts-8c89848b-g2sp5                  scouts         2m           41Mi            
+tools-667bfb5644-l74s4                 tools          10m          59Mi            
+ui-67d8d48f94-l5cpx                    ui             1m           7Mi             
+validators-647c54797-mt7rx             validators     2m           42Mi            
+verdict-7d7b54fcfd-2rrz2               verdict        2m           40Mi            
+
+## sample 3  22:56:09Z  kubectl top pods --containers
+POD                                    NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq              agentops       2m           49Mi            
+analyst-546796f6bc-5llwl               analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g                critic         2m           42Mi            
+gateway-574d487bcf-qh5dt               gateway        2m           49Mi            
+ideation-f5f764844-8ng2s               ideation       2m           39Mi            
+kb-fc5dbb46-92x2b                      kb             2m           519Mi           
+orchestrator-bb5fcc-rvtxr              orchestrator   2m           40Mi            
+postgres-0                             postgres       6m           79Mi            
+profile-54c5f49896-pmcst               profile        2m           77Mi            
+qdrant-0                               qdrant         1m           76Mi            
+redis-0                                redis          6m           40Mi            
+scorer-86d5b4c997-prfmv                scorer         2m           40Mi            
+scout-github-manual-1205035336-96z7p   scout-github   2m           43Mi            
+scouts-8c89848b-g2sp5                  scouts         2m           41Mi            
+tools-667bfb5644-l74s4                 tools          10m          59Mi            
+ui-67d8d48f94-l5cpx                    ui             1m           7Mi             
+validators-647c54797-mt7rx             validators     2m           42Mi            
+verdict-7d7b54fcfd-2rrz2               verdict        2m           40Mi            
+
+## sample 4  22:56:25Z  kubectl top pods --containers
+POD                                    NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq              agentops       3m           50Mi            
+analyst-546796f6bc-5llwl               analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g                critic         2m           42Mi            
+gateway-574d487bcf-qh5dt               gateway        2m           49Mi            
+ideation-f5f764844-8ng2s               ideation       2m           39Mi            
+kb-fc5dbb46-92x2b                      kb             2m           519Mi           
+orchestrator-bb5fcc-rvtxr              orchestrator   2m           40Mi            
+postgres-0                             postgres       7m           79Mi            
+profile-54c5f49896-pmcst               profile        2m           77Mi            
+qdrant-0                               qdrant         1m           75Mi            
+redis-0                                redis          7m           41Mi            
+scorer-86d5b4c997-prfmv                scorer         2m           40Mi            
+scout-github-manual-1205035336-96z7p   scout-github   1m           43Mi            
+scouts-8c89848b-g2sp5                  scouts         2m           41Mi            
+tools-667bfb5644-l74s4                 tools          16m          60Mi            
+ui-67d8d48f94-l5cpx                    ui             2m           7Mi             
+validators-647c54797-mt7rx             validators     2m           42Mi            
+verdict-7d7b54fcfd-2rrz2               verdict        2m           40Mi            
+
+## sample 5  22:56:40Z  kubectl top pods --containers
+POD                                    NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq              agentops       2m           49Mi            
+analyst-546796f6bc-5llwl               analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g                critic         2m           43Mi            
+gateway-574d487bcf-qh5dt               gateway        2m           49Mi            
+ideation-f5f764844-8ng2s               ideation       2m           39Mi            
+kb-fc5dbb46-92x2b                      kb             3m           519Mi           
+orchestrator-bb5fcc-rvtxr              orchestrator   2m           40Mi            
+postgres-0                             postgres       8m           79Mi            
+profile-54c5f49896-pmcst               profile        2m           77Mi            
+qdrant-0                               qdrant         1m           75Mi            
+redis-0                                redis          5m           41Mi            
+scorer-86d5b4c997-prfmv                scorer         2m           40Mi            
+scout-github-manual-1205035336-96z7p   scout-github   3m           42Mi            
+scouts-8c89848b-g2sp5                  scouts         2m           41Mi            
+tools-667bfb5644-l74s4                 tools          13m          58Mi            
+ui-67d8d48f94-l5cpx                    ui             1m           7Mi             
+validators-647c54797-mt7rx             validators     2m           41Mi            
+verdict-7d7b54fcfd-2rrz2               verdict        2m           40Mi            
+
+## sample 6  22:56:55Z  kubectl top pods --containers
+POD                                    NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq              agentops       2m           49Mi            
+analyst-546796f6bc-5llwl               analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g                critic         2m           42Mi            
+gateway-574d487bcf-qh5dt               gateway        2m           49Mi            
+ideation-f5f764844-8ng2s               ideation       2m           39Mi            
+kb-fc5dbb46-92x2b                      kb             2m           519Mi           
+orchestrator-bb5fcc-rvtxr              orchestrator   2m           40Mi            
+postgres-0                             postgres       12m          80Mi            
+profile-54c5f49896-pmcst               profile        2m           77Mi            
+qdrant-0                               qdrant         1m           75Mi            
+redis-0                                redis          6m           42Mi            
+scorer-86d5b4c997-prfmv                scorer         2m           41Mi            
+scout-github-manual-1205035336-96z7p   scout-github   2m           42Mi            
+scouts-8c89848b-g2sp5                  scouts         2m           41Mi            
+tools-667bfb5644-l74s4                 tools          13m          58Mi            
+ui-67d8d48f94-l5cpx                    ui             1m           7Mi             
+validators-647c54797-mt7rx             validators     2m           41Mi            
+verdict-7d7b54fcfd-2rrz2               verdict        2m           40Mi            
+
+## sample 7  22:57:12Z  kubectl top pods --containers
+POD                                    NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq              agentops       3m           49Mi            
+analyst-546796f6bc-5llwl               analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g                critic         2m           42Mi            
+gateway-574d487bcf-qh5dt               gateway        2m           49Mi            
+ideation-f5f764844-8ng2s               ideation       2m           39Mi            
+kb-fc5dbb46-92x2b                      kb             2m           519Mi           
+orchestrator-bb5fcc-rvtxr              orchestrator   2m           40Mi            
+postgres-0                             postgres       6m           80Mi            
+profile-54c5f49896-pmcst               profile        2m           77Mi            
+qdrant-0                               qdrant         1m           75Mi            
+redis-0                                redis          6m           43Mi            
+scorer-86d5b4c997-prfmv                scorer         2m           40Mi            
+scout-github-manual-1205035336-96z7p   scout-github   2m           46Mi            
+scouts-8c89848b-g2sp5                  scouts         2m           41Mi            
+tools-667bfb5644-l74s4                 tools          16m          59Mi            
+ui-67d8d48f94-l5cpx                    ui             1m           7Mi             
+validators-647c54797-mt7rx             validators     2m           42Mi            
+verdict-7d7b54fcfd-2rrz2               verdict        2m           40Mi            
+
+## sample 8  22:57:27Z  kubectl top pods --containers
+POD                                    NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq              agentops       2m           49Mi            
+analyst-546796f6bc-5llwl               analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g                critic         2m           42Mi            
+gateway-574d487bcf-qh5dt               gateway        2m           49Mi            
+ideation-f5f764844-8ng2s               ideation       2m           39Mi            
+kb-fc5dbb46-92x2b                      kb             2m           519Mi           
+orchestrator-bb5fcc-rvtxr              orchestrator   2m           41Mi            
+postgres-0                             postgres       6m           80Mi            
+profile-54c5f49896-pmcst               profile        2m           77Mi            
+qdrant-0                               qdrant         1m           76Mi            
+redis-0                                redis          6m           43Mi            
+scorer-86d5b4c997-prfmv                scorer         2m           40Mi            
+scout-github-manual-1205035336-96z7p   scout-github   2m           46Mi            
+scouts-8c89848b-g2sp5                  scouts         2m           41Mi            
+tools-667bfb5644-l74s4                 tools          7m           59Mi            
+ui-67d8d48f94-l5cpx                    ui             1m           7Mi             
+validators-647c54797-mt7rx             validators     2m           41Mi            
+verdict-7d7b54fcfd-2rrz2               verdict        2m           40Mi            
+
+## sample 9  22:57:42Z  kubectl top pods --containers
+POD                                    NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq              agentops       3m           49Mi            
+analyst-546796f6bc-5llwl               analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g                critic         2m           42Mi            
+gateway-574d487bcf-qh5dt               gateway        2m           49Mi            
+ideation-f5f764844-8ng2s               ideation       2m           39Mi            
+kb-fc5dbb46-92x2b                      kb             2m           519Mi           
+orchestrator-bb5fcc-rvtxr              orchestrator   2m           40Mi            
+postgres-0                             postgres       7m           80Mi            
+profile-54c5f49896-pmcst               profile        2m           77Mi            
+qdrant-0                               qdrant         1m           75Mi            
+redis-0                                redis          6m           44Mi            
+scorer-86d5b4c997-prfmv                scorer         2m           40Mi            
+scout-github-manual-1205035336-96z7p   scout-github   3m           46Mi            
+scouts-8c89848b-g2sp5                  scouts         2m           41Mi            
+tools-667bfb5644-l74s4                 tools          15m          58Mi            
+ui-67d8d48f94-l5cpx                    ui             1m           7Mi             
+validators-647c54797-mt7rx             validators     2m           41Mi            
+verdict-7d7b54fcfd-2rrz2               verdict        2m           40Mi            
+
+## sample 10  22:57:58Z  kubectl top pods --containers
+POD                                    NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq              agentops       3m           49Mi            
+analyst-546796f6bc-5llwl               analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g                critic         2m           42Mi            
+gateway-574d487bcf-qh5dt               gateway        2m           49Mi            
+ideation-f5f764844-8ng2s               ideation       2m           39Mi            
+kb-fc5dbb46-92x2b                      kb             2m           519Mi           
+orchestrator-bb5fcc-rvtxr              orchestrator   2m           40Mi            
+postgres-0                             postgres       9m           81Mi            
+profile-54c5f49896-pmcst               profile        2m           77Mi            
+qdrant-0                               qdrant         1m           76Mi            
+redis-0                                redis          12m          47Mi            
+scorer-86d5b4c997-prfmv                scorer         2m           40Mi            
+scout-github-manual-1205035336-96z7p   scout-github   1m           46Mi            
+scouts-8c89848b-g2sp5                  scouts         2m           41Mi            
+tools-667bfb5644-l74s4                 tools          16m          57Mi            
+ui-67d8d48f94-l5cpx                    ui             1m           7Mi             
+validators-647c54797-mt7rx             validators     2m           41Mi            
+verdict-7d7b54fcfd-2rrz2               verdict        2m           40Mi            
+
+## sample 11  22:58:13Z  kubectl top pods --containers
+POD                                    NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq              agentops       2m           49Mi            
+analyst-546796f6bc-5llwl               analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g                critic         2m           42Mi            
+gateway-574d487bcf-qh5dt               gateway        2m           49Mi            
+ideation-f5f764844-8ng2s               ideation       2m           39Mi            
+kb-fc5dbb46-92x2b                      kb             3m           519Mi           
+orchestrator-bb5fcc-rvtxr              orchestrator   2m           40Mi            
+postgres-0                             postgres       8m           81Mi            
+profile-54c5f49896-pmcst               profile        2m           77Mi            
+qdrant-0                               qdrant         1m           75Mi            
+redis-0                                redis          6m           49Mi            
+scorer-86d5b4c997-prfmv                scorer         2m           40Mi            
+scout-github-manual-1205035336-96z7p   scout-github   2m           46Mi            
+scouts-8c89848b-g2sp5                  scouts         2m           41Mi            
+tools-667bfb5644-l74s4                 tools          11m          59Mi            
+ui-67d8d48f94-l5cpx                    ui             1m           7Mi             
+validators-647c54797-mt7rx             validators     2m           41Mi            
+verdict-7d7b54fcfd-2rrz2               verdict        2m           40Mi            
+
+## sample 12  22:58:29Z  kubectl top pods --containers
+POD                                    NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq              agentops       3m           49Mi            
+analyst-546796f6bc-5llwl               analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g                critic         2m           43Mi            
+gateway-574d487bcf-qh5dt               gateway        2m           49Mi            
+ideation-f5f764844-8ng2s               ideation       2m           39Mi            
+kb-fc5dbb46-92x2b                      kb             2m           519Mi           
+orchestrator-bb5fcc-rvtxr              orchestrator   2m           40Mi            
+postgres-0                             postgres       8m           81Mi            
+profile-54c5f49896-pmcst               profile        2m           77Mi            
+qdrant-0                               qdrant         1m           75Mi            
+redis-0                                redis          6m           50Mi            
+scorer-86d5b4c997-prfmv                scorer         2m           40Mi            
+scout-github-manual-1205035336-96z7p   scout-github   2m           46Mi            
+scouts-8c89848b-g2sp5                  scouts         2m           41Mi            
+tools-667bfb5644-l74s4                 tools          15m          58Mi            
+ui-67d8d48f94-l5cpx                    ui             1m           7Mi             
+validators-647c54797-mt7rx             validators     2m           41Mi            
+verdict-7d7b54fcfd-2rrz2               verdict        2m           40Mi            
+
+## sample 13  22:58:45Z  kubectl top pods --containers
+POD                                    NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq              agentops       2m           49Mi            
+analyst-546796f6bc-5llwl               analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g                critic         2m           43Mi            
+gateway-574d487bcf-qh5dt               gateway        2m           49Mi            
+ideation-f5f764844-8ng2s               ideation       2m           39Mi            
+kb-fc5dbb46-92x2b                      kb             2m           519Mi           
+orchestrator-bb5fcc-rvtxr              orchestrator   2m           41Mi            
+postgres-0                             postgres       10m          81Mi            
+profile-54c5f49896-pmcst               profile        2m           77Mi            
+qdrant-0                               qdrant         1m           76Mi            
+redis-0                                redis          6m           50Mi            
+scorer-86d5b4c997-prfmv                scorer         2m           40Mi            
+scout-github-manual-1205035336-96z7p   scout-github   2m           47Mi            
+scouts-8c89848b-g2sp5                  scouts         2m           41Mi            
+tools-667bfb5644-l74s4                 tools          18m          58Mi            
+ui-67d8d48f94-l5cpx                    ui             1m           7Mi             
+validators-647c54797-mt7rx             validators     2m           41Mi            
+verdict-7d7b54fcfd-2rrz2               verdict        2m           40Mi            
+
+## sample 14  22:59:00Z  kubectl top pods --containers
+POD                                    NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq              agentops       3m           49Mi            
+analyst-546796f6bc-5llwl               analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g                critic         2m           42Mi            
+gateway-574d487bcf-qh5dt               gateway        2m           49Mi            
+ideation-f5f764844-8ng2s               ideation       2m           39Mi            
+kb-fc5dbb46-92x2b                      kb             3m           519Mi           
+orchestrator-bb5fcc-rvtxr              orchestrator   2m           40Mi            
+postgres-0                             postgres       9m           81Mi            
+profile-54c5f49896-pmcst               profile        2m           77Mi            
+qdrant-0                               qdrant         1m           75Mi            
+redis-0                                redis          6m           50Mi            
+scorer-86d5b4c997-prfmv                scorer         2m           41Mi            
+scout-github-manual-1205035336-96z7p   scout-github   2m           47Mi            
+scouts-8c89848b-g2sp5                  scouts         2m           41Mi            
+tools-667bfb5644-l74s4                 tools          6m           58Mi            
+ui-67d8d48f94-l5cpx                    ui             1m           7Mi             
+validators-647c54797-mt7rx             validators     2m           41Mi            
+verdict-7d7b54fcfd-2rrz2               verdict        2m           40Mi            
+
+## sample 15  22:59:15Z  kubectl top pods --containers
+POD                                    NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq              agentops       3m           49Mi            
+analyst-546796f6bc-5llwl               analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g                critic         2m           42Mi            
+gateway-574d487bcf-qh5dt               gateway        2m           49Mi            
+ideation-f5f764844-8ng2s               ideation       2m           39Mi            
+kb-fc5dbb46-92x2b                      kb             2m           519Mi           
+orchestrator-bb5fcc-rvtxr              orchestrator   2m           41Mi            
+postgres-0                             postgres       7m           81Mi            
+profile-54c5f49896-pmcst               profile        2m           77Mi            
+qdrant-0                               qdrant         1m           75Mi            
+redis-0                                redis          6m           51Mi            
+scorer-86d5b4c997-prfmv                scorer         2m           40Mi            
+scout-github-manual-1205035336-96z7p   scout-github   2m           48Mi            
+scouts-8c89848b-g2sp5                  scouts         2m           41Mi            
+tools-667bfb5644-l74s4                 tools          15m          58Mi            
+ui-67d8d48f94-l5cpx                    ui             1m           7Mi             
+validators-647c54797-mt7rx             validators     2m           41Mi            
+verdict-7d7b54fcfd-2rrz2               verdict        2m           40Mi            
+
+## sample 16  22:59:31Z  kubectl top pods --containers
+POD                                    NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq              agentops       3m           49Mi            
+analyst-546796f6bc-5llwl               analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g                critic         4m           42Mi            
+gateway-574d487bcf-qh5dt               gateway        2m           49Mi            
+ideation-f5f764844-8ng2s               ideation       2m           39Mi            
+kb-fc5dbb46-92x2b                      kb             2m           519Mi           
+orchestrator-bb5fcc-rvtxr              orchestrator   2m           40Mi            
+postgres-0                             postgres       13m          82Mi            
+profile-54c5f49896-pmcst               profile        2m           77Mi            
+qdrant-0                               qdrant         1m           76Mi            
+redis-0                                redis          6m           51Mi            
+scorer-86d5b4c997-prfmv                scorer         2m           41Mi            
+scout-github-manual-1205035336-96z7p   scout-github   2m           47Mi            
+scouts-8c89848b-g2sp5                  scouts         2m           41Mi            
+tools-667bfb5644-l74s4                 tools          16m          58Mi            
+ui-67d8d48f94-l5cpx                    ui             1m           7Mi             
+validators-647c54797-mt7rx             validators     2m           41Mi            
+verdict-7d7b54fcfd-2rrz2               verdict        2m           40Mi            
+
+## sample 17  22:59:46Z  kubectl top pods --containers
+POD                                    NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq              agentops       2m           49Mi            
+analyst-546796f6bc-5llwl               analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g                critic         2m           43Mi            
+gateway-574d487bcf-qh5dt               gateway        2m           49Mi            
+ideation-f5f764844-8ng2s               ideation       2m           39Mi            
+kb-fc5dbb46-92x2b                      kb             2m           519Mi           
+orchestrator-bb5fcc-rvtxr              orchestrator   2m           40Mi            
+postgres-0                             postgres       8m           82Mi            
+profile-54c5f49896-pmcst               profile        2m           77Mi            
+qdrant-0                               qdrant         1m           76Mi            
+redis-0                                redis          6m           54Mi            
+scorer-86d5b4c997-prfmv                scorer         2m           40Mi            
+scout-github-manual-1205035336-96z7p   scout-github   2m           47Mi            
+scouts-8c89848b-g2sp5                  scouts         2m           41Mi            
+tools-667bfb5644-l74s4                 tools          11m          58Mi            
+ui-67d8d48f94-l5cpx                    ui             1m           7Mi             
+validators-647c54797-mt7rx             validators     2m           41Mi            
+verdict-7d7b54fcfd-2rrz2               verdict        2m           40Mi            
+
+## sample 18  23:00:01Z  kubectl top pods --containers
+POD                                    NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq              agentops       2m           49Mi            
+analyst-546796f6bc-5llwl               analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g                critic         1m           42Mi            
+gateway-574d487bcf-qh5dt               gateway        2m           49Mi            
+ideation-f5f764844-8ng2s               ideation       2m           39Mi            
+kb-fc5dbb46-92x2b                      kb             2m           519Mi           
+orchestrator-bb5fcc-rvtxr              orchestrator   2m           40Mi            
+postgres-0                             postgres       8m           82Mi            
+profile-54c5f49896-pmcst               profile        2m           77Mi            
+qdrant-0                               qdrant         1m           76Mi            
+redis-0                                redis          6m           54Mi            
+scorer-86d5b4c997-prfmv                scorer         2m           40Mi            
+scout-github-manual-1205035336-96z7p   scout-github   2m           47Mi            
+scouts-8c89848b-g2sp5                  scouts         2m           41Mi            
+tools-667bfb5644-l74s4                 tools          10m          58Mi            
+ui-67d8d48f94-l5cpx                    ui             1m           7Mi             
+validators-647c54797-mt7rx             validators     2m           42Mi            
+verdict-7d7b54fcfd-2rrz2               verdict        2m           40Mi            
+
+## sample 19  23:00:17Z  kubectl top pods --containers
+POD                                    NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq              agentops       2m           49Mi            
+analyst-546796f6bc-5llwl               analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g                critic         2m           42Mi            
+gateway-574d487bcf-qh5dt               gateway        2m           49Mi            
+ideation-f5f764844-8ng2s               ideation       2m           39Mi            
+kb-fc5dbb46-92x2b                      kb             2m           519Mi           
+orchestrator-bb5fcc-rvtxr              orchestrator   2m           40Mi            
+postgres-0                             postgres       5m           82Mi            
+profile-54c5f49896-pmcst               profile        2m           77Mi            
+qdrant-0                               qdrant         1m           75Mi            
+redis-0                                redis          6m           54Mi            
+scorer-86d5b4c997-prfmv                scorer         2m           40Mi            
+scout-github-manual-1205035336-96z7p   scout-github   2m           47Mi            
+scouts-8c89848b-g2sp5                  scouts         2m           41Mi            
+tools-667bfb5644-l74s4                 tools          12m          58Mi            
+ui-67d8d48f94-l5cpx                    ui             1m           7Mi             
+validators-647c54797-mt7rx             validators     2m           41Mi            
+verdict-7d7b54fcfd-2rrz2               verdict        1m           40Mi            
+
+## sample 20  23:00:32Z  kubectl top pods --containers
+POD                                    NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq              agentops       2m           49Mi            
+analyst-546796f6bc-5llwl               analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g                critic         2m           42Mi            
+gateway-574d487bcf-qh5dt               gateway        2m           49Mi            
+ideation-f5f764844-8ng2s               ideation       1m           39Mi            
+kb-fc5dbb46-92x2b                      kb             2m           519Mi           
+orchestrator-bb5fcc-rvtxr              orchestrator   2m           40Mi            
+postgres-0                             postgres       8m           88Mi            
+profile-54c5f49896-pmcst               profile        2m           77Mi            
+qdrant-0                               qdrant         1m           75Mi            
+redis-0                                redis          5m           54Mi            
+scorer-86d5b4c997-prfmv                scorer         2m           40Mi            
+scout-github-manual-1205035336-96z7p   scout-github   2m           47Mi            
+scouts-8c89848b-g2sp5                  scouts         2m           41Mi            
+tools-667bfb5644-l74s4                 tools          7m           58Mi            
+ui-67d8d48f94-l5cpx                    ui             1m           7Mi             
+validators-647c54797-mt7rx             validators     2m           41Mi            
+verdict-7d7b54fcfd-2rrz2               verdict        2m           40Mi            
+
+## sample 21  23:00:47Z  kubectl top pods --containers
+POD                                    NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq              agentops       2m           49Mi            
+analyst-546796f6bc-5llwl               analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g                critic         2m           42Mi            
+gateway-574d487bcf-qh5dt               gateway        2m           49Mi            
+ideation-f5f764844-8ng2s               ideation       2m           39Mi            
+kb-fc5dbb46-92x2b                      kb             2m           519Mi           
+orchestrator-bb5fcc-rvtxr              orchestrator   2m           41Mi            
+postgres-0                             postgres       9m           82Mi            
+profile-54c5f49896-pmcst               profile        2m           77Mi            
+qdrant-0                               qdrant         1m           75Mi            
+redis-0                                redis          7m           55Mi            
+scorer-86d5b4c997-prfmv                scorer         2m           40Mi            
+scout-github-manual-1205035336-96z7p   scout-github   2m           47Mi            
+scouts-8c89848b-g2sp5                  scouts         2m           41Mi            
+tools-667bfb5644-l74s4                 tools          13m          58Mi            
+ui-67d8d48f94-l5cpx                    ui             1m           7Mi             
+validators-647c54797-mt7rx             validators     2m           41Mi            
+verdict-7d7b54fcfd-2rrz2               verdict        4m           40Mi            
+
+## sample 22  23:01:03Z  kubectl top pods --containers
+POD                                    NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq              agentops       2m           49Mi            
+analyst-546796f6bc-5llwl               analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g                critic         2m           43Mi            
+gateway-574d487bcf-qh5dt               gateway        2m           49Mi            
+ideation-f5f764844-8ng2s               ideation       2m           39Mi            
+kb-fc5dbb46-92x2b                      kb             3m           519Mi           
+orchestrator-bb5fcc-rvtxr              orchestrator   2m           40Mi            
+postgres-0                             postgres       8m           82Mi            
+profile-54c5f49896-pmcst               profile        2m           77Mi            
+qdrant-0                               qdrant         1m           76Mi            
+redis-0                                redis          6m           58Mi            
+scorer-86d5b4c997-prfmv                scorer         2m           40Mi            
+scout-github-manual-1205035336-96z7p   scout-github   2m           47Mi            
+scouts-8c89848b-g2sp5                  scouts         2m           41Mi            
+tools-667bfb5644-l74s4                 tools          19m          58Mi            
+ui-67d8d48f94-l5cpx                    ui             1m           7Mi             
+validators-647c54797-mt7rx             validators     2m           42Mi            
+verdict-7d7b54fcfd-2rrz2               verdict        2m           40Mi            
+
+## sample 23  23:01:18Z  kubectl top pods --containers
+POD                                    NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq              agentops       3m           49Mi            
+analyst-546796f6bc-5llwl               analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g                critic         2m           42Mi            
+gateway-574d487bcf-qh5dt               gateway        3m           49Mi            
+ideation-f5f764844-8ng2s               ideation       2m           39Mi            
+kb-fc5dbb46-92x2b                      kb             2m           519Mi           
+orchestrator-bb5fcc-rvtxr              orchestrator   2m           40Mi            
+postgres-0                             postgres       8m           83Mi            
+profile-54c5f49896-pmcst               profile        2m           77Mi            
+qdrant-0                               qdrant         1m           75Mi            
+redis-0                                redis          6m           57Mi            
+scorer-86d5b4c997-prfmv                scorer         2m           40Mi            
+scout-github-manual-1205035336-96z7p   scout-github   2m           47Mi            
+scouts-8c89848b-g2sp5                  scouts         2m           41Mi            
+tools-667bfb5644-l74s4                 tools          13m          58Mi            
+ui-67d8d48f94-l5cpx                    ui             1m           7Mi             
+validators-647c54797-mt7rx             validators     2m           41Mi            
+verdict-7d7b54fcfd-2rrz2               verdict        2m           40Mi            
+
+## sample 24  23:01:34Z  kubectl top pods --containers
+POD                                    NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq              agentops       2m           49Mi            
+analyst-546796f6bc-5llwl               analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g                critic         2m           43Mi            
+gateway-574d487bcf-qh5dt               gateway        3m           49Mi            
+ideation-f5f764844-8ng2s               ideation       2m           39Mi            
+kb-fc5dbb46-92x2b                      kb             2m           519Mi           
+orchestrator-bb5fcc-rvtxr              orchestrator   2m           41Mi            
+postgres-0                             postgres       8m           83Mi            
+profile-54c5f49896-pmcst               profile        2m           77Mi            
+qdrant-0                               qdrant         1m           75Mi            
+redis-0                                redis          5m           58Mi            
+scorer-86d5b4c997-prfmv                scorer         2m           40Mi            
+scout-github-manual-1205035336-96z7p   scout-github   2m           47Mi            
+scouts-8c89848b-g2sp5                  scouts         2m           41Mi            
+tools-667bfb5644-l74s4                 tools          12m          58Mi            
+ui-67d8d48f94-l5cpx                    ui             1m           7Mi             
+validators-647c54797-mt7rx             validators     2m           41Mi            
+verdict-7d7b54fcfd-2rrz2               verdict        2m           40Mi            
+
+## sample 25  23:01:49Z  kubectl top pods --containers
+POD                                    NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq              agentops       2m           49Mi            
+analyst-546796f6bc-5llwl               analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g                critic         2m           42Mi            
+gateway-574d487bcf-qh5dt               gateway        2m           49Mi            
+ideation-f5f764844-8ng2s               ideation       2m           39Mi            
+kb-fc5dbb46-92x2b                      kb             32m          519Mi           
+orchestrator-bb5fcc-rvtxr              orchestrator   2m           40Mi            
+postgres-0                             postgres       8m           83Mi            
+profile-54c5f49896-pmcst               profile        2m           77Mi            
+qdrant-0                               qdrant         1m           76Mi            
+redis-0                                redis          8m           60Mi            
+scorer-86d5b4c997-prfmv                scorer         2m           40Mi            
+scout-github-manual-1205035336-96z7p   scout-github   2m           47Mi            
+scouts-8c89848b-g2sp5                  scouts         2m           41Mi            
+tools-667bfb5644-l74s4                 tools          7m           58Mi            
+ui-67d8d48f94-l5cpx                    ui             1m           7Mi             
+validators-647c54797-mt7rx             validators     2m           41Mi            
+verdict-7d7b54fcfd-2rrz2               verdict        2m           40Mi            
+
+## sample 26  23:02:05Z  kubectl top pods --containers
+POD                                    NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq              agentops       2m           49Mi            
+analyst-546796f6bc-5llwl               analyst        4m           126Mi           
+critic-5fb6ff674f-tr64g                critic         2m           42Mi            
+gateway-574d487bcf-qh5dt               gateway        2m           49Mi            
+ideation-f5f764844-8ng2s               ideation       2m           39Mi            
+kb-fc5dbb46-92x2b                      kb             1961m        522Mi           
+orchestrator-bb5fcc-rvtxr              orchestrator   2m           40Mi            
+postgres-0                             postgres       20m          83Mi            
+profile-54c5f49896-pmcst               profile        2m           77Mi            
+qdrant-0                               qdrant         4m           78Mi            
+redis-0                                redis          9m           58Mi            
+scorer-86d5b4c997-prfmv                scorer         2m           40Mi            
+scout-github-manual-1205035336-96z7p   scout-github   0m           47Mi            
+scouts-8c89848b-g2sp5                  scouts         2m           41Mi            
+tools-667bfb5644-l74s4                 tools          7m           58Mi            
+ui-67d8d48f94-l5cpx                    ui             1m           7Mi             
+validators-647c54797-mt7rx             validators     2m           42Mi            
+verdict-7d7b54fcfd-2rrz2               verdict        2m           40Mi            
+
+## sample 27  23:02:21Z  kubectl top pods --containers
+POD                          NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq    agentops       2m           49Mi            
+analyst-546796f6bc-5llwl     analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g      critic         2m           42Mi            
+gateway-574d487bcf-qh5dt     gateway        2m           49Mi            
+ideation-f5f764844-8ng2s     ideation       2m           39Mi            
+kb-fc5dbb46-92x2b            kb             1992m        524Mi           
+orchestrator-bb5fcc-rvtxr    orchestrator   2m           40Mi            
+postgres-0                   postgres       8m           83Mi            
+profile-54c5f49896-pmcst     profile        3m           77Mi            
+qdrant-0                     qdrant         4m           84Mi            
+redis-0                      redis          7m           58Mi            
+scorer-86d5b4c997-prfmv      scorer         2m           40Mi            
+scouts-8c89848b-g2sp5        scouts         2m           41Mi            
+tools-667bfb5644-l74s4       tools          2m           58Mi            
+ui-67d8d48f94-l5cpx          ui             1m           7Mi             
+validators-647c54797-mt7rx   validators     2m           41Mi            
+verdict-7d7b54fcfd-2rrz2     verdict        2m           43Mi            
+
+## sample 28  23:02:36Z  kubectl top pods --containers
+POD                          NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq    agentops       4m           50Mi            
+analyst-546796f6bc-5llwl     analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g      critic         2m           51Mi            
+gateway-574d487bcf-qh5dt     gateway        2m           50Mi            
+ideation-f5f764844-8ng2s     ideation       2m           39Mi            
+kb-fc5dbb46-92x2b            kb             903m         525Mi           
+orchestrator-bb5fcc-rvtxr    orchestrator   2m           40Mi            
+postgres-0                   postgres       18m          83Mi            
+profile-54c5f49896-pmcst     profile        3m           77Mi            
+qdrant-0                     qdrant         8m           79Mi            
+redis-0                      redis          7m           58Mi            
+scorer-86d5b4c997-prfmv      scorer         2m           40Mi            
+scouts-8c89848b-g2sp5        scouts         2m           41Mi            
+tools-667bfb5644-l74s4       tools          2m           58Mi            
+ui-67d8d48f94-l5cpx          ui             1m           7Mi             
+validators-647c54797-mt7rx   validators     2m           41Mi            
+verdict-7d7b54fcfd-2rrz2     verdict        2m           43Mi            
+
+## sample 29  23:02:51Z  kubectl top pods --containers
+POD                                NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq          agentops       4m           49Mi            
+analyst-546796f6bc-5llwl           analyst        3m           126Mi           
+critic-5fb6ff674f-tr64g            critic         2m           52Mi            
+gateway-574d487bcf-qh5dt           gateway        2m           50Mi            
+ideation-f5f764844-8ng2s           ideation       3m           39Mi            
+kb-fc5dbb46-92x2b                  kb             984m         526Mi           
+orchestrator-bb5fcc-rvtxr          orchestrator   2m           40Mi            
+postgres-0                         postgres       26m          86Mi            
+profile-54c5f49896-pmcst           profile        2m           77Mi            
+qdrant-0                           qdrant         1m           77Mi            
+redis-0                            redis          19m          59Mi            
+scorer-86d5b4c997-prfmv            scorer         2m           40Mi            
+scout-yc-manual-1205040220-tt2vk   scout-yc       87m          44Mi            
+scouts-8c89848b-g2sp5              scouts         2m           41Mi            
+tools-667bfb5644-l74s4             tools          24m          60Mi            
+ui-67d8d48f94-l5cpx                ui             1m           7Mi             
+validators-647c54797-mt7rx         validators     2m           42Mi            
+verdict-7d7b54fcfd-2rrz2           verdict        2m           43Mi            
+
+## sample 30  23:03:07Z  kubectl top pods --containers
+POD                          NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq    agentops       3m           49Mi            
+analyst-546796f6bc-5llwl     analyst        3m           126Mi           
+critic-5fb6ff674f-tr64g      critic         3m           51Mi            
+gateway-574d487bcf-qh5dt     gateway        2m           50Mi            
+ideation-f5f764844-8ng2s     ideation       3m           39Mi            
+kb-fc5dbb46-92x2b            kb             1975m        531Mi           
+orchestrator-bb5fcc-rvtxr    orchestrator   3m           41Mi            
+postgres-0                   postgres       26m          86Mi            
+profile-54c5f49896-pmcst     profile        3m           77Mi            
+qdrant-0                     qdrant         6m           85Mi            
+redis-0                      redis          6m           59Mi            
+scorer-86d5b4c997-prfmv      scorer         3m           40Mi            
+scouts-8c89848b-g2sp5        scouts         3m           41Mi            
+tools-667bfb5644-l74s4       tools          3m           60Mi            
+ui-67d8d48f94-l5cpx          ui             1m           7Mi             
+validators-647c54797-mt7rx   validators     3m           42Mi            
+verdict-7d7b54fcfd-2rrz2     verdict        3m           43Mi            
+
+## sample 31  23:03:22Z  kubectl top pods --containers
+POD                          NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq    agentops       2m           50Mi            
+analyst-546796f6bc-5llwl     analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g      critic         2m           52Mi            
+gateway-574d487bcf-qh5dt     gateway        2m           50Mi            
+ideation-f5f764844-8ng2s     ideation       2m           39Mi            
+kb-fc5dbb46-92x2b            kb             1637m        538Mi           
+orchestrator-bb5fcc-rvtxr    orchestrator   2m           40Mi            
+postgres-0                   postgres       11m          86Mi            
+profile-54c5f49896-pmcst     profile        3m           77Mi            
+qdrant-0                     qdrant         5m           85Mi            
+redis-0                      redis          8m           59Mi            
+scorer-86d5b4c997-prfmv      scorer         2m           40Mi            
+scouts-8c89848b-g2sp5        scouts         2m           41Mi            
+tools-667bfb5644-l74s4       tools          2m           60Mi            
+ui-67d8d48f94-l5cpx          ui             1m           7Mi             
+validators-647c54797-mt7rx   validators     2m           42Mi            
+verdict-7d7b54fcfd-2rrz2     verdict        3m           43Mi            
+
+## sample 32  23:03:38Z  kubectl top pods --containers
+POD                                 NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq           agentops       2m           49Mi            
+analyst-546796f6bc-5llwl            analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g             critic         2m           52Mi            
+gateway-574d487bcf-qh5dt            gateway        2m           51Mi            
+ideation-f5f764844-8ng2s            ideation       2m           39Mi            
+ingestion-manual-1205040311-927sg   ingestion      51m          28Mi            
+kb-fc5dbb46-92x2b                   kb             1160m        538Mi           
+orchestrator-bb5fcc-rvtxr           orchestrator   2m           40Mi            
+postgres-0                          postgres       22m          86Mi            
+profile-54c5f49896-pmcst            profile        2m           77Mi            
+qdrant-0                            qdrant         2m           85Mi            
+redis-0                             redis          6m           59Mi            
+scorer-86d5b4c997-prfmv             scorer         2m           40Mi            
+scouts-8c89848b-g2sp5               scouts         2m           41Mi            
+tools-667bfb5644-l74s4              tools          2m           60Mi            
+ui-67d8d48f94-l5cpx                 ui             1m           7Mi             
+validators-647c54797-mt7rx          validators     2m           41Mi            
+verdict-7d7b54fcfd-2rrz2            verdict        2m           43Mi            
+
+## sample 33  23:03:53Z  kubectl top pods --containers
+POD                                 NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq           agentops       2m           49Mi            
+analyst-546796f6bc-5llwl            analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g             critic         2m           52Mi            
+gateway-574d487bcf-qh5dt            gateway        2m           51Mi            
+ideation-f5f764844-8ng2s            ideation       2m           39Mi            
+ingestion-manual-1205040311-927sg   ingestion      0m           28Mi            
+kb-fc5dbb46-92x2b                   kb             1892m        539Mi           
+orchestrator-bb5fcc-rvtxr           orchestrator   2m           41Mi            
+postgres-0                          postgres       23m          87Mi            
+profile-54c5f49896-pmcst            profile        3m           77Mi            
+qdrant-0                            qdrant         4m           81Mi            
+redis-0                             redis          9m           59Mi            
+scorer-86d5b4c997-prfmv             scorer         2m           41Mi            
+scouts-8c89848b-g2sp5               scouts         2m           41Mi            
+tools-667bfb5644-l74s4              tools          2m           60Mi            
+ui-67d8d48f94-l5cpx                 ui             1m           7Mi             
+validators-647c54797-mt7rx          validators     2m           42Mi            
+verdict-7d7b54fcfd-2rrz2            verdict        2m           43Mi            
+
+## sample 34  23:04:09Z  kubectl top pods --containers
+POD                                 NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq           agentops       2m           49Mi            
+analyst-546796f6bc-5llwl            analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g             critic         2m           52Mi            
+gateway-574d487bcf-qh5dt            gateway        2m           51Mi            
+ideation-f5f764844-8ng2s            ideation       2m           39Mi            
+ingestion-manual-1205040311-927sg   ingestion      1m           28Mi            
+kb-fc5dbb46-92x2b                   kb             1796m        553Mi           
+orchestrator-bb5fcc-rvtxr           orchestrator   2m           40Mi            
+postgres-0                          postgres       12m          87Mi            
+profile-54c5f49896-pmcst            profile        2m           77Mi            
+qdrant-0                            qdrant         5m           80Mi            
+redis-0                             redis          9m           59Mi            
+scorer-86d5b4c997-prfmv             scorer         2m           40Mi            
+scouts-8c89848b-g2sp5               scouts         2m           41Mi            
+tools-667bfb5644-l74s4              tools          2m           60Mi            
+ui-67d8d48f94-l5cpx                 ui             1m           7Mi             
+validators-647c54797-mt7rx          validators     2m           41Mi            
+verdict-7d7b54fcfd-2rrz2            verdict        2m           43Mi            
+
+## sample 35  23:04:24Z  kubectl top pods --containers
+POD                                 NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq           agentops       2m           49Mi            
+analyst-546796f6bc-5llwl            analyst        3m           126Mi           
+critic-5fb6ff674f-tr64g             critic         2m           52Mi            
+gateway-574d487bcf-qh5dt            gateway        2m           51Mi            
+ideation-f5f764844-8ng2s            ideation       2m           39Mi            
+ingestion-manual-1205040311-927sg   ingestion      0m           28Mi            
+kb-fc5dbb46-92x2b                   kb             1988m        572Mi           
+orchestrator-bb5fcc-rvtxr           orchestrator   2m           40Mi            
+postgres-0                          postgres       26m          87Mi            
+profile-54c5f49896-pmcst            profile        2m           77Mi            
+qdrant-0                            qdrant         4m           85Mi            
+redis-0                             redis          7m           59Mi            
+scorer-86d5b4c997-prfmv             scorer         2m           40Mi            
+scouts-8c89848b-g2sp5               scouts         2m           41Mi            
+tools-667bfb5644-l74s4              tools          2m           60Mi            
+ui-67d8d48f94-l5cpx                 ui             1m           7Mi             
+validators-647c54797-mt7rx          validators     2m           41Mi            
+verdict-7d7b54fcfd-2rrz2            verdict        2m           43Mi            
+
+## sample 36  23:04:40Z  kubectl top pods --containers
+POD                                 NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq           agentops       2m           50Mi            
+analyst-546796f6bc-5llwl            analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g             critic         2m           52Mi            
+gateway-574d487bcf-qh5dt            gateway        2m           51Mi            
+ideation-f5f764844-8ng2s            ideation       2m           39Mi            
+ingestion-manual-1205040311-927sg   ingestion      0m           28Mi            
+kb-fc5dbb46-92x2b                   kb             1992m        729Mi           
+orchestrator-bb5fcc-rvtxr           orchestrator   2m           41Mi            
+postgres-0                          postgres       12m          87Mi            
+profile-54c5f49896-pmcst            profile        3m           77Mi            
+qdrant-0                            qdrant         3m           80Mi            
+redis-0                             redis          6m           59Mi            
+scorer-86d5b4c997-prfmv             scorer         2m           40Mi            
+scouts-8c89848b-g2sp5               scouts         2m           41Mi            
+tools-667bfb5644-l74s4              tools          2m           60Mi            
+ui-67d8d48f94-l5cpx                 ui             1m           7Mi             
+validators-647c54797-mt7rx          validators     2m           41Mi            
+verdict-7d7b54fcfd-2rrz2            verdict        2m           43Mi            
+
+## sample 37  23:04:55Z  kubectl top pods --containers
+POD                                 NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq           agentops       2m           50Mi            
+analyst-546796f6bc-5llwl            analyst        3m           126Mi           
+critic-5fb6ff674f-tr64g             critic         2m           52Mi            
+gateway-574d487bcf-qh5dt            gateway        2m           51Mi            
+ideation-f5f764844-8ng2s            ideation       2m           39Mi            
+ingestion-manual-1205040311-927sg   ingestion      1m           28Mi            
+kb-fc5dbb46-92x2b                   kb             1992m        729Mi           
+orchestrator-bb5fcc-rvtxr           orchestrator   2m           40Mi            
+postgres-0                          postgres       12m          87Mi            
+profile-54c5f49896-pmcst            profile        3m           77Mi            
+qdrant-0                            qdrant         3m           80Mi            
+redis-0                             redis          6m           59Mi            
+scorer-86d5b4c997-prfmv             scorer         2m           40Mi            
+scouts-8c89848b-g2sp5               scouts         2m           41Mi            
+tools-667bfb5644-l74s4              tools          2m           60Mi            
+ui-67d8d48f94-l5cpx                 ui             1m           7Mi             
+validators-647c54797-mt7rx          validators     2m           41Mi            
+verdict-7d7b54fcfd-2rrz2            verdict        2m           43Mi            
+
+## sample 38  23:05:11Z  kubectl top pods --containers
+POD                                 NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq           agentops       2m           49Mi            
+analyst-546796f6bc-5llwl            analyst        2m           126Mi           
+critic-5fb6ff674f-tr64g             critic         2m           52Mi            
+gateway-574d487bcf-qh5dt            gateway        3m           51Mi            
+ideation-f5f764844-8ng2s            ideation       2m           39Mi            
+ingestion-manual-1205040311-927sg   ingestion      0m           28Mi            
+kb-fc5dbb46-92x2b                   kb             1908m        730Mi           
+orchestrator-bb5fcc-rvtxr           orchestrator   2m           41Mi            
+postgres-0                          postgres       20m          88Mi            
+profile-54c5f49896-pmcst            profile        2m           77Mi            
+qdrant-0                            qdrant         4m           88Mi            
+redis-0                             redis          7m           59Mi            
+scorer-86d5b4c997-prfmv             scorer         2m           40Mi            
+scouts-8c89848b-g2sp5               scouts         2m           41Mi            
+tools-667bfb5644-l74s4              tools          2m           60Mi            
+ui-67d8d48f94-l5cpx                 ui             1m           7Mi             
+validators-647c54797-mt7rx          validators     2m           42Mi            
+verdict-7d7b54fcfd-2rrz2            verdict        2m           43Mi            
+
+## sample 39  23:05:26Z  kubectl top pods --containers
+POD                                 NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq           agentops       3m           49Mi            
+analyst-546796f6bc-5llwl            analyst        3m           126Mi           
+critic-5fb6ff674f-tr64g             critic         2m           52Mi            
+gateway-574d487bcf-qh5dt            gateway        2m           51Mi            
+ideation-f5f764844-8ng2s            ideation       2m           39Mi            
+ingestion-manual-1205040311-927sg   ingestion      1m           29Mi            
+kb-fc5dbb46-92x2b                   kb             1989m        729Mi           
+orchestrator-bb5fcc-rvtxr           orchestrator   2m           41Mi            
+postgres-0                          postgres       11m          88Mi            
+profile-54c5f49896-pmcst            profile        3m           77Mi            
+qdrant-0                            qdrant         4m           85Mi            
+redis-0                             redis          8m           59Mi            
+scorer-86d5b4c997-prfmv             scorer         2m           40Mi            
+scouts-8c89848b-g2sp5               scouts         2m           41Mi            
+tools-667bfb5644-l74s4              tools          3m           60Mi            
+ui-67d8d48f94-l5cpx                 ui             1m           7Mi             
+validators-647c54797-mt7rx          validators     3m           42Mi            
+verdict-7d7b54fcfd-2rrz2            verdict        3m           43Mi            
+
+## sample 40  23:05:41Z  kubectl top pods --containers
+POD                                 NAME           CPU(cores)   MEMORY(bytes)   
+agentops-66ddb5f96f-6mxrq           agentops       3m           49Mi            
+analyst-546796f6bc-5llwl            analyst        3m           126Mi           
+critic-5fb6ff674f-tr64g             critic         3m           52Mi            
+gateway-574d487bcf-qh5dt            gateway        2m           51Mi            
+ideation-f5f764844-8ng2s            ideation       2m           39Mi            
+ingestion-manual-1205040311-927sg   ingestion      1m           29Mi            
+kb-fc5dbb46-92x2b                   kb             1892m        730Mi           
+orchestrator-bb5fcc-rvtxr           orchestrator   2m           40Mi            
+postgres-0                          postgres       26m          88Mi            
+profile-54c5f49896-pmcst            profile        3m           77Mi            
+qdrant-0                            qdrant         3m           81Mi            
+redis-0                             redis          9m           59Mi            
+scorer-86d5b4c997-prfmv             scorer         2m           40Mi            
+scouts-8c89848b-g2sp5               scouts         3m           41Mi            
+tools-667bfb5644-l74s4              tools          2m           60Mi            
+ui-67d8d48f94-l5cpx                 ui             1m           7Mi             
+validators-647c54797-mt7rx          validators     2m           42Mi            
+verdict-7d7b54fcfd-2rrz2            verdict        3m           43Mi            
+
+## peak per container over 40 sample(s)
+CONTAINER              CPU(m)     MEMORY(Mi)
+agentops                    4             50
+analyst                     4            126
+critic                      4             52
+gateway                     3             51
+ideation                    3             39
+ingestion                  51             29
+kb                       1992            730
+orchestrator                3             41
+postgres                   26             88
+profile                     3             77
+qdrant                      8             88
+redis                      19             60
+scorer                      3             41
+scout-github                3             48
+scout-yc                   87             44
+scouts                      3             41
+tools                      24             60
+ui                          2              7
+validators                  3             42
+verdict                     4             43
+
+## configured now (requests and limits per pod)
+POD                                    CPU_REQ   CPU_LIM   MEM_REQ   MEM_LIM
+agentops-66ddb5f96f-6mxrq              50m       500m      128Mi     256Mi
+analyst-546796f6bc-5llwl               100m      1         256Mi     512Mi
+critic-5fb6ff674f-tr64g                50m       500m      128Mi     256Mi
+gateway-574d487bcf-qh5dt               100m      500m      128Mi     256Mi
+ideation-f5f764844-8ng2s               50m       500m      128Mi     256Mi
+ingestion-manual-1205040311-927sg      50m       500m      128Mi     256Mi
+kb-fc5dbb46-92x2b                      200m      2         768Mi     2Gi
+orchestrator-bb5fcc-rvtxr              50m       500m      128Mi     256Mi
+postgres-0                             100m      500m      256Mi     512Mi
+profile-54c5f49896-pmcst               50m       500m      128Mi     256Mi
+qdrant-0                               100m      500m      256Mi     1Gi
+redis-0                                50m       250m      64Mi      256Mi
+scorer-86d5b4c997-prfmv                50m       500m      128Mi     256Mi
+scout-github-manual-1205035336-96z7p   50m       500m      128Mi     256Mi
+scout-hn-manual-1205034806-rnqqh       50m       500m      128Mi     256Mi
+scout-yc-manual-1205040220-tt2vk       50m       500m      128Mi     256Mi
+scouts-8c89848b-g2sp5                  50m       500m      128Mi     256Mi
+tools-667bfb5644-l74s4                 50m       500m      128Mi     256Mi
+ui-67d8d48f94-l5cpx                    10m       100m      32Mi      96Mi
+validators-647c54797-mt7rx             50m       500m      128Mi     256Mi
+verdict-7d7b54fcfd-2rrz2               50m       500m      128Mi     256Mi
