@@ -1,0 +1,237 @@
+# Build effort table for the feasibility_learning scorer (M9). Mounted at /config/effort.yaml.
+# A model only picks component names from this list. The hours are summed in code:
+#   effort_hours = (base_hours + sum of component hours) x (1 + unfamiliar_penalty x share of needed skills the student lacks)
+# Hours are for one student who knows the listed skills and builds a course-project quality version.
+# Changing a value is a rule change: bump the version and re-run the evaluation.
+effort_version: e1
+base_hours: 16            # every project pays this: repository, CI, deployment, README, demo
+unfamiliar_penalty: 0.5
+default_components: [web_ui, crud_backend]   # when neither the model nor the keywords pick anything
+compute_levels: [laptop, free_gpu, paid]     # in rising order, the same words as the profile
+
+# Other names a student may use for a skill. Keys are the skill names used in the table below.
+skill_aliases:
+  python: [py, django, flask, fastapi]
+  javascript: [js, typescript, ts, node, nodejs, node.js, react, reactjs, vue, angular, svelte, nextjs, next.js, frontend, front-end]
+  html css: [html, css, tailwind, bootstrap, web design]
+  sql: [postgres, postgresql, mysql, sqlite, database, databases]
+  rest api: [api, apis, rest, graphql, backend, back-end, web services]
+  mobile development: [android, ios, flutter, react native, kotlin, swift, mobile, mobile apps]
+  machine learning: [ml, deep learning, pytorch, tensorflow, scikit-learn, sklearn, data science, ai]
+  llm apis: [llm, llms, nlp, natural language processing, prompt engineering, generative ai, genai, langchain, openai api]
+  embeddings and vector search: [rag, retrieval, embeddings, vector search, vector database, qdrant, faiss, semantic search]
+  model fine-tuning: [fine-tuning, finetuning, lora, qlora, peft, model training]
+  computer vision: [cv, opencv, image processing, yolo]
+  speech processing: [speech, audio, asr, whisper, tts]
+  web scraping: [scraping, crawling, beautifulsoup, scrapy, playwright, selenium]
+  data pipelines: [etl, data engineering, airflow, spark, pandas]
+  data visualisation: [data visualization, charts, d3, plotly, matplotlib, dashboards]
+  websockets: [real-time, realtime, socket.io, webrtc]
+  oauth: [authentication, auth, sso, third-party apis]
+  payments integration: [stripe, payments, billing]
+  browser extensions: [chrome extensions, extensions, web extensions]
+  docker: [containers, docker compose]
+  kubernetes: [k8s, helm, devops, mlops, cloud]
+  embedded hardware: [arduino, raspberry pi, iot, embedded, electronics]
+  game development: [unity, godot, unreal, gamedev, games]
+  blockchain: [solidity, web3, smart contracts, ethereum]
+
+# name: label (shown to the model), hours, skills needed, compute needed, cv (0 to 1: how well it shows
+# on a CV), keywords (the fallback when the model call fails; a trailing * matches any word ending).
+components:
+  web_ui:
+    label: "Web front end with a few pages and forms"
+    hours: 30
+    skills: [javascript, html css]
+    compute: laptop
+    cv: 0.3
+    keywords: [website, web app, webapp, dashboard, web page, frontend, portal, landing page, web interface, site]
+  crud_backend:
+    label: "REST backend with a database (create, read, update, delete)"
+    hours: 30
+    skills: [python, sql, rest api]
+    compute: laptop
+    cv: 0.35
+    keywords: [backend, database, crud, api, records, track, tracks, tracker, manage, manages, platform]
+  auth_accounts:
+    label: "User accounts, login and roles"
+    hours: 10
+    skills: [rest api]
+    compute: laptop
+    cv: 0.2
+    keywords: [login, sign up, signup, account, user profile, authentication, roles]
+  mobile_app:
+    label: "Mobile app for Android or iOS"
+    hours: 60
+    skills: [mobile development]
+    compute: laptop
+    cv: 0.5
+    keywords: [mobile app, android, ios, flutter, react native, phone app, smartphone]
+  browser_extension:
+    label: "Browser extension"
+    hours: 25
+    skills: [javascript, browser extensions]
+    compute: laptop
+    cv: 0.35
+    keywords: [browser extension, chrome extension, firefox add-on, extension]
+  cli_tool:
+    label: "Command-line tool or script"
+    hours: 15
+    skills: [python]
+    compute: laptop
+    cv: 0.2
+    keywords: [command line, command-line, cli, terminal, script]
+  llm_feature:
+    label: "One feature that calls a hosted language model (summarise, rewrite, classify, chat)"
+    hours: 20
+    skills: [llm apis]
+    compute: laptop
+    cv: 0.55
+    keywords: [llm, gpt, chatbot, summari*, summary, generat*, ai assistant, language model, prompt, rewrite, ai-powered, ai]
+  rag_pipeline:
+    label: "Retrieval over documents: chunking, embeddings, vector index, grounded answers"
+    hours: 40
+    skills: [llm apis, embeddings and vector search]
+    compute: laptop
+    cv: 0.8
+    keywords: [rag, retrieval, question answering, answers questions, semantic search, knowledge base, embeddings, vector, chat with, over documents, over notes]
+  multi_agent:
+    label: "Several cooperating model agents with tools and an orchestrator"
+    hours: 45
+    skills: [llm apis, rest api]
+    compute: laptop
+    cv: 0.8
+    keywords: [multi-agent, multi agent, agents, agentic, autonomous agent, orchestrat*]
+  classic_ml:
+    label: "Classic machine learning on tabular or text data (predict, recommend, cluster)"
+    hours: 35
+    skills: [python, machine learning]
+    compute: laptop
+    cv: 0.6
+    keywords: [predict*, recommend*, classif*, clustering, forecast*, anomaly, sentiment, detect*]
+  model_finetuning:
+    label: "Fine-tune a small open model (LoRA) and evaluate it"
+    hours: 60
+    skills: [machine learning, model fine-tuning]
+    compute: free_gpu
+    cv: 0.9
+    keywords: [fine-tune, fine-tuned, fine-tuning, fine tune, finetune, lora, train a model, custom model]
+  model_from_scratch:
+    label: "Train a large model from scratch"
+    hours: 250
+    skills: [machine learning, model fine-tuning]
+    compute: paid
+    cv: 0.9
+    keywords: [from scratch, pre-train, pretrain, foundation model, own llm, own language model]
+  computer_vision:
+    label: "Image or video understanding (detection, OCR, recognition)"
+    hours: 50
+    skills: [machine learning, computer vision]
+    compute: free_gpu
+    cv: 0.7
+    keywords: [image, photo, camera, object detection, ocr, face recognition, video, computer vision, scan]
+  speech_audio:
+    label: "Speech or audio processing (transcription, voice)"
+    hours: 40
+    skills: [machine learning, speech processing]
+    compute: laptop
+    cv: 0.6
+    keywords: [speech, voice, audio, transcri*, podcast, text-to-speech]
+  scraping_pipeline:
+    label: "Scraper or crawler that collects data from websites"
+    hours: 25
+    skills: [python, web scraping]
+    compute: laptop
+    cv: 0.4
+    keywords: [scrap*, crawl*, aggregat*, monitor prices, price tracker]
+  data_pipeline:
+    label: "Data pipeline: ingest, clean, store, schedule"
+    hours: 30
+    skills: [python, data pipelines, sql]
+    compute: laptop
+    cv: 0.55
+    keywords: [pipeline, etl, ingest*, analytics, data warehouse, batch job, csv]
+  data_viz:
+    label: "Charts and data visualisation"
+    hours: 20
+    skills: [javascript, data visualisation]
+    compute: laptop
+    cv: 0.35
+    keywords: [chart, graph, visuali*, plot, heatmap, statistics]
+  third_party_integration:
+    label: "Integration with one third-party service (calendar, chat, code host) through its API"
+    hours: 15
+    skills: [rest api, oauth]
+    compute: laptop
+    cv: 0.3
+    keywords: [integrat*, sync, syncs, calendar, google, slack, discord, telegram, whatsapp, github, notion, spotify, twitter, email]
+  realtime:
+    label: "Real-time features (live updates, chat, shared editing)"
+    hours: 35
+    skills: [websockets, javascript]
+    compute: laptop
+    cv: 0.55
+    keywords: [real-time, realtime, live, collaborative, websocket, chat room, shared editing]
+  payments:
+    label: "Online payments, subscriptions or invoicing"
+    hours: 25
+    skills: [payments integration, rest api]
+    compute: laptop
+    cv: 0.4
+    keywords: [payment, checkout, subscription, billing, stripe, invoice, wallet]
+  marketplace:
+    label: "Two-sided marketplace: listings, matching, booking"
+    hours: 50
+    skills: [python, sql, rest api]
+    compute: laptop
+    cv: 0.5
+    keywords: [marketplace, two-sided, buyers and sellers, listing, booking, match students with]
+  notifications:
+    label: "Notifications and reminders (email, SMS, push)"
+    hours: 10
+    skills: [rest api]
+    compute: laptop
+    cv: 0.15
+    keywords: [notification, reminder, remind*, alert, digest, sms, push]
+  search:
+    label: "Search and filtering over the app's own data"
+    hours: 20
+    skills: [sql]
+    compute: laptop
+    cv: 0.35
+    keywords: [search engine, full-text, search bar, searchable]
+  maps_geo:
+    label: "Maps and location features"
+    hours: 25
+    skills: [javascript, rest api]
+    compute: laptop
+    cv: 0.4
+    keywords: [map, location, gps, route, nearby, geo*]
+  kubernetes_deploy:
+    label: "Several services deployed on Kubernetes with monitoring"
+    hours: 30
+    skills: [docker, kubernetes]
+    compute: laptop
+    cv: 0.7
+    keywords: [kubernetes, k8s, microservice, helm]
+  hardware_iot:
+    label: "Hardware or sensors (microcontroller, single-board computer)"
+    hours: 80
+    skills: [embedded hardware]
+    compute: laptop
+    cv: 0.6
+    keywords: [arduino, raspberry pi, sensor, iot, hardware, wearable, robot, drone]
+  game:
+    label: "A game"
+    hours: 80
+    skills: [game development]
+    compute: laptop
+    cv: 0.5
+    keywords: [game, unity, godot, gameplay]
+  blockchain:
+    label: "Smart contracts or a blockchain integration"
+    hours: 70
+    skills: [blockchain]
+    compute: laptop
+    cv: 0.5
+    keywords: [blockchain, smart contract, crypto*, nft, web3]
