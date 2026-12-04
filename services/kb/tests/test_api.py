@@ -103,6 +103,47 @@ async def test_repeated_query_is_a_cache_hit_until_the_index_version_changes(
     assert "iv_kb_search_cache_total" in (await seeded.get("/metrics")).text
 
 
+async def test_the_same_search_asked_at_once_runs_once(
+    seeded: httpx.AsyncClient, runtime: Runtime, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The agents of one run ask overlapping questions at the same moment: duplicates join the first."""
+    import asyncio
+    import time
+
+    calls: list[str] = []
+    real_search = runtime.kb.search
+
+    def slow_search(request: SearchRequest) -> object:
+        calls.append(request.query)
+        time.sleep(0.15)
+        return real_search(request)
+
+    monkeypatch.setattr(runtime.kb, "search", slow_search)
+    joined, misses = cache_count("joined"), cache_count("miss")
+    same = [seeded.post("/search", json={**QUERY, "run_id": f"run_{n}"}) for n in range(3)]
+    other = seeded.post("/search", json={**QUERY, "top_k": 4})
+    replies = [reply.json() for reply in await asyncio.gather(*same, other)]
+
+    assert len(calls) == 2  # one for the three identical requests, one for the different one
+    assert replies[0]["items"] == replies[1]["items"] == replies[2]["items"] and replies[0]["items"]
+    assert (cache_count("joined") - joined, cache_count("miss") - misses) == (2, 2)
+    assert runtime.inflight == {}
+    assert (await seeded.post("/search", json=QUERY)).json()["cache_hit"] is True  # stored once it finished
+
+
+async def test_a_failed_search_is_not_kept_in_flight(
+    seeded: httpx.AsyncClient, runtime: Runtime, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(request: SearchRequest) -> object:
+        raise ConnectionError("qdrant is down")
+
+    monkeypatch.setattr(runtime.kb, "search", broken)
+    assert (await seeded.post("/search", json=QUERY)).status_code == 503
+    assert runtime.inflight == {}
+    monkeypatch.undo()
+    assert (await seeded.post("/search", json=QUERY)).status_code == 200
+
+
 async def test_ingestion_and_niche_updates_bump_the_index_version(
     seeded: httpx.AsyncClient, runtime: Runtime
 ) -> None:

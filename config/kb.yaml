@@ -14,6 +14,7 @@ models:
 search:
   prefetch_limit: 40        # candidates per leg (dense, bm25) before RRF fusion
   rerank_candidates: 30     # fused candidates handed to the cross-encoder
+  rerank_batch: 8           # candidates per cross-encoder call; one call runs at a time (memory, see iv_kb/embed.py)
   max_chunks_per_card: 2    # at most this many chunks of one card in a result
   cache_ttl_s: 3600
 

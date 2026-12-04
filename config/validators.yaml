@@ -6,7 +6,7 @@ retrieval:
   top_k: 8               # results asked from kb for one query
   max_query_chars: 600
   min_rank_score: null   # drop kb results below this rank_score (kb's raw cross-encoder score); null keeps all
-  timeout_s: 20
+  timeout_s: 40          # kb answers one search at a time; the last of a run's dozen waits for the others
 
 evidence:
   per_score: 8           # evidence items sent to the scoring model (M10) for one dimension
