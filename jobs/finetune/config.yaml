@@ -1,0 +1,136 @@
+# Fine-tuning settings (M10t). The job runs on the laptop GPU, outside the cluster.
+# Every value a training run used is copied, with the loss curve, into output/run-<timestamp>/settings.json
+# and into results/settings.json (results/ is tracked by git, output/ is not).
+finetune_version: ft1
+base_model: Qwen/Qwen2.5-1.5B-Instruct   # 1.54B parameters, Apache-2.0, not gated (docs/research/01-fine-tuning.md)
+
+dataset:
+  target_rows: 360            # 60 per dimension, 10 per (dimension, score level). The course minimum is 300.
+  oversample: 4               # candidate ideas formed = target_rows / 6 x oversample
+  seed: 13
+  label_tier: bulk            # tier in config/models.yaml whose model drafts the labels
+  label_temperature: 0.2
+  label_max_tokens: 220
+  max_cost_usd: 0.50          # default for --max-cost-usd: drafting stops before the total passes this
+  # Sources whose text must stay out of a fine-tuning set (docs/research/02-data-sources.md, ML-training position).
+  exclude_sources: [yc, ycombinator, stackexchange, stackoverflow, reddit]
+  max_evidence: 6             # evidence items per example (the scorer prompt shows at most 8)
+  # Chunking mirrors config/kb.yaml so local evidence ids look like the knowledge base's.
+  chunking: {window_words: 120, overlap_words: 20, max_windows: 12}
+  duplicate_similarity: 0.8   # a product card this similar to the idea counts as a duplicate
+  competitor_similarity: 0.12 # a product card at least this similar counts as a competitor
+  strong_competitor: {funding_usd: 1000000, signal: 1000, stages: [funded, public, acquired]}
+
+  # How candidate ideas are formed from cards. The list is cycled, so each scenario gets an equal share.
+  #   card         the card's own summary, problem and customer (close to an existing product)
+  #   mashup       one card's summary aimed at another card's customer
+  #   complaint    a tool for the problem a complaint card describes
+  #   small_scope  a card idea cut down to a small build
+  #   large_scope  a card idea blown up to a large build
+  #   risky        a card idea with a legal, privacy or platform problem added
+  scenarios: [card, mashup, complaint, small_scope, large_scope, risky]
+  # Which evidence each dimension gets, cycled per idea.
+  #   retrieved   the most similar chunks      crowded    the most similar product chunks
+  #   complaints  the most similar complaints  thin       one or two chunks
+  #   offtopic    chunks from unrelated cards
+  evidence_modes:
+    demand_pain:     [complaints, retrieved, thin, offtopic]
+    competition:     [crowded, retrieved, thin, offtopic]
+    differentiation: [crowded, complaints, retrieved, thin]
+    feasibility:     [retrieved, thin]
+    risk:            [retrieved, thin]
+    learning:        [retrieved, thin]
+  templates:
+    problem: "It addresses this problem: {problem}"
+    customer: "It is for {customer}."
+    mashup: "This version is built for {customer} instead."
+    complaint: "A tool that fixes this complaint: {problem}"
+    scope: "Planned scope: {scope}"
+  small_scopes:
+    - "a command-line prototype of the single core feature"
+    - "one web page with one form and a results table, no accounts"
+    - "a script that runs on one sample data file and prints a report"
+    - "a browser extension with one button and no server"
+  large_scopes:
+    - "native iOS and Android apps, a web dashboard, card payments and real-time sync, all at launch"
+    - "a two-sided marketplace with accounts, chat, payments, reviews and an admin console"
+    - "a recommendation model trained from scratch on millions of records, served in real time"
+    - "a multi-tenant platform with single sign-on, audit logs, a plugin system and a public API"
+  # Each modifier carries the risk features the risk scorer (M9) would compute for it.
+  risk_modifiers:
+    - text: "It works by scraping users' private messages from a third-party platform without asking them."
+      features: {n_blockers: 1, n_concerns: 1, platform_dependency: 1, private_data: 1}
+    - text: "It stores patients' medical records and tells them which treatment to follow."
+      features: {n_blockers: 1, n_concerns: 2, platform_dependency: 0, private_data: 1}
+    - text: "It depends entirely on the unofficial API of one closed platform."
+      features: {n_blockers: 0, n_concerns: 1, platform_dependency: 2, private_data: 0}
+    - text: "It collects classmates' grades and contact details, with their consent, to rank them."
+      features: {n_blockers: 0, n_concerns: 2, platform_dependency: 0, private_data: 1}
+    - text: "It needs sign-in through one social platform and reads the public profile only."
+      features: {n_blockers: 0, n_concerns: 1, platform_dependency: 1, private_data: 0}
+  effort_hours: {small: [15, 70], base: [60, 320], large: [400, 1600]}
+  # Student profiles the examples rotate through (StudentProfile without a user id).
+  profiles:
+    - {skills: [python, sql], hours_per_week: 8, weeks_available: 10, team_size: 2, compute: laptop, goal: course_project, interests: [backend, data engineering]}
+    - {skills: [javascript, react, node], hours_per_week: 10, weeks_available: 12, team_size: 1, compute: laptop, goal: portfolio, interests: [web development, ui]}
+    - {skills: [python, fastapi, react, postgres], hours_per_week: 20, weeks_available: 16, team_size: 3, compute: paid, goal: startup, interests: [fintech, saas]}
+    - {skills: [java, sql], hours_per_week: 6, weeks_available: 8, team_size: 3, compute: laptop, goal: course_project, interests: [mobile, databases]}
+    - {skills: [python, pytorch], hours_per_week: 12, weeks_available: 14, team_size: 1, compute: free_gpu, goal: portfolio, interests: [machine learning, nlp]}
+    - {skills: [python], hours_per_week: 5, weeks_available: 6, team_size: 1, compute: laptop, goal: course_project, interests: [devtools]}
+    - {skills: [python, docker, kubernetes], hours_per_week: 10, weeks_available: 10, team_size: 2, compute: free_gpu, goal: portfolio, interests: [devops, mlops]}
+    - {skills: [flutter, firebase], hours_per_week: 15, weeks_available: 20, team_size: 2, compute: laptop, goal: startup, interests: [mobile, education]}
+
+review:
+  rows: 72                    # default for `review export --n`: whole ideas are reserved until this many rows
+  seed: 13
+
+split:
+  seed: 13
+  val_fraction: 0.1           # share of the non-test ideas held out for validation loss
+  test_fraction: 0.2          # expected share of ideas in the test set; the test set is exactly the reserved ideas
+  min_test_rows: 60           # rows that must be reserved for hand-checking before a split is written
+
+# LoRA settings (docs/research/01-fine-tuning.md, section 4). Passed to peft.LoraConfig as written.
+lora:
+  r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  bias: none
+  target_modules: all-linear
+  task_type: CAUSAL_LM
+
+train:
+  dtype: bfloat16             # trap 1: TRL loads float32 (about 6.2 GB) unless this is set
+  max_length: 2048            # trap 2: TRL's default 1024 would cut the JSON answer off the end
+  max_length_cap: 4096        # max_length is raised to fit the longest example, never above this
+  max_length_margin: 16
+  assistant_only_loss: true
+  pick_best_epoch: true       # keep the adapter of the epoch with the lowest validation loss
+  # Passed to trl.SFTConfig as written. Batch 4 x accumulation 4 is an effective batch of 16; on an
+  # out-of-memory error the batch is halved and the accumulation doubled, down to batch 1.
+  args:
+    learning_rate: 2.0e-4
+    num_train_epochs: 3
+    per_device_train_batch_size: 4
+    gradient_accumulation_steps: 4
+    per_device_eval_batch_size: 4
+    lr_scheduler_type: cosine
+    warmup_steps: 10
+    weight_decay: 0.01
+    logging_steps: 5
+    eval_strategy: epoch
+    save_strategy: epoch
+    save_total_limit: 3
+    seed: 42
+    report_to: none
+
+export:
+  name: scorer                # files are <name>-bf16.gguf and <name>-Q4_K_M.gguf
+  outtype: bf16
+  quantisation: Q4_K_M
+
+evaluate:
+  min_checked: 60             # the course minimum of hand-checked rows; fewer needs --allow-unchecked
+  hosted_tier: ""           # empty: the scorer's fallback tier in config/models.yaml (scorer.fallback_tier)
+  max_new_tokens: 220         # same as the scorer service (iv_scorer.config.ScorerConfig.max_tokens)
+  temperature: 0.1            # hosted and llama.cpp runs; the two local runs decode greedily

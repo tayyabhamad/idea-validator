@@ -1,0 +1,18 @@
+# Fine-tuning job (jobs/finetune), for the laptop GPU. Not used by any image or by CI.
+#
+# PyTorch is installed first, on its own, from the PyTorch index (the CUDA build is not on PyPI):
+#   pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cu130
+# Then:
+#   pip install -r jobs/finetune/requirements-train.txt
+#
+# Versions are the ones docs/research/01-fine-tuning.md verified together (TRL 1.19.0 needs
+# transformers 5, accelerate >= 1.12, datasets >= 4.7 and torch >= 2.6).
+transformers==5.26.0
+trl==1.19.0
+peft==0.22.0
+datasets==5.2.0
+accelerate==1.16.0
+# What the pipeline itself imports (same pins as the services).
+pydantic==2.14.4
+pyyaml==6.0.4
+httpx==0.29.0

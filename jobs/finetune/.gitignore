@@ -1,0 +1,10 @@
+# The root .gitignore ignores every `data/` folder. This one holds the dataset, the review
+# selection and the split (small JSONL files), which belong in the repository.
+!data/
+data/*.tmp
+# Local environment and logs of run_all.ps1.
+.venv/
+logs/
+# Adapters, merged weights and GGUF files: published elsewhere, not committed (see README.md).
+output/
+.cache/
