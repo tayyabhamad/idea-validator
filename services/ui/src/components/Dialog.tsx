@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import { useEffect, useId, useRef } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -11,6 +12,10 @@ interface DialogProps {
   role?: 'dialog' | 'alertdialog';
   /** Called on Escape. Leave out for a prompt that must be answered with one of its buttons. */
   onEscape?: () => void;
+  /** A small icon tile shown before the title. */
+  icon?: ReactNode;
+  /** `drawer` slides in from the right, with a close button that calls onEscape. */
+  variant?: 'dialog' | 'drawer';
   children: ReactNode;
 }
 
@@ -18,7 +23,7 @@ interface DialogProps {
  * A modal dialog: focus moves in when it opens, Tab stays inside, the page behind is inert,
  * and focus returns to where it was when the dialog closes.
  */
-export function Dialog({ title, role = 'dialog', onEscape, children }: DialogProps) {
+export function Dialog({ title, role = 'dialog', onEscape, icon, variant = 'dialog', children }: DialogProps) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const bodyId = useId();
@@ -64,6 +69,35 @@ export function Dialog({ title, role = 'dialog', onEscape, children }: DialogPro
     }
   }
 
+  const heading = (
+    <div className="dialog-title">
+      {icon}
+      <h2 id={titleId}>{title}</h2>
+    </div>
+  );
+
+  if (variant === 'drawer') {
+    return createPortal(
+      <>
+        <div className="drawer-backdrop" aria-hidden="true" onClick={onEscape} />
+        <div ref={ref} className="drawer" role={role} aria-modal="true" aria-labelledby={titleId} tabIndex={-1} onKeyDown={onKeyDown}>
+          <div className="drawer-head">
+            {heading}
+            {onEscape && (
+              <button type="button" className="icon-btn" onClick={onEscape} aria-label="Close">
+                <X size={18} />
+              </button>
+            )}
+          </div>
+          <div id={bodyId} className="drawer-body">
+            {children}
+          </div>
+        </div>
+      </>,
+      document.body,
+    );
+  }
+
   return createPortal(
     <div className="dialog-backdrop">
       <div
@@ -76,7 +110,7 @@ export function Dialog({ title, role = 'dialog', onEscape, children }: DialogPro
         tabIndex={-1}
         onKeyDown={onKeyDown}
       >
-        <h2 id={titleId}>{title}</h2>
+        {heading}
         <div id={bodyId}>{children}</div>
       </div>
     </div>,

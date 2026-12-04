@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { App } from '../App';
 import { setSession } from '../api/client';
+import { setTheme } from '../lib/theme';
 import type { RunStatus } from '../api';
 import {
   borderlineGo,
@@ -90,6 +91,28 @@ describe('login', () => {
   });
 });
 
+describe('app shell', () => {
+  it('has the main navigation, marks the current page and switches between light and dark', async () => {
+    renderApp('/history', () => json([]));
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Discover', 'Validate', 'History', 'Compare', 'Profile']);
+    expect(within(nav).getByRole('link', { name: 'History' })).toHaveAttribute('aria-current', 'page');
+    expect(await screen.findByText('No ideas yet.')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Switch to the dark theme' }));
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+    await userEvent.click(screen.getByRole('button', { name: 'Switch to the light theme' }));
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+    setTheme('system');
+  });
+
+  it('has a page for unknown addresses', () => {
+    renderApp('/nowhere', () => undefined);
+    expect(screen.getByText('Page not found.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to Discover' })).toHaveAttribute('href', '/discover');
+  });
+});
+
 describe('profile page', () => {
   it('shows the current version and the new one after saving', async () => {
     const calls = renderApp('/profile', (call) => {
@@ -167,7 +190,7 @@ describe('discover page', () => {
     const finished = finishedRun(status);
     const calls = renderApp('/discover', (call, signal) => (call.path === '/discover' ? json({ run_id: 'run-d1' }) : finished(call, signal)));
     await userEvent.type(screen.getByLabelText(/Wish or niche/), 'tools for teaching assistants');
-    await userEvent.click(screen.getByRole('button', { name: 'Start' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Find ideas' }));
 
     const results = await screen.findByRole('region', { name: 'Ranked ideas' });
     expect(calls[0]).toMatchObject({ method: 'POST', path: '/discover', body: { wish: 'tools for teaching assistants' } });
@@ -308,6 +331,26 @@ describe('trace page', () => {
     expect(rows[3]).toHaveTextContent('3demand_painllm_callscorer-ft-v11,200 / 180$0.0021950 msNo—');
     expect(rows[4]).toHaveTextContent('TimeoutError: fetch timed out after 30 s');
     expect(rows[5]).toHaveTextContent('Total, 4 steps1,380$0.002131,046 ms11');
+  });
+
+  it('filters the steps and opens one in a detail drawer', async () => {
+    renderApp('/runs/run-validate-1/trace', (call) => (call.path === '/runs/run-validate-1/trace' ? json(trace) : undefined));
+    const table = await screen.findByRole('table');
+    await userEvent.click(screen.getByLabelText('Errors only'));
+    expect(within(table).getAllByRole('row')).toHaveLength(3);
+    expect(within(table).getAllByRole('row')[1]).toHaveTextContent('TimeoutError: fetch timed out after 30 s');
+    await userEvent.click(screen.getByLabelText('Errors only'));
+
+    await userEvent.selectOptions(screen.getByLabelText('Kind'), 'llm_call');
+    expect(within(table).getAllByRole('row')).toHaveLength(3);
+    await userEvent.selectOptions(screen.getByLabelText('Kind'), '');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Step 3: open the details' }));
+    const drawer = screen.getByRole('dialog', { name: 'Step 3: demand_pain' });
+    expect(drawer).toHaveTextContent('Tool or modelscorer-ft-v1');
+    expect(within(drawer).getByRole('heading', { name: 'Input' })).toBeInTheDocument();
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('has an empty state', async () => {

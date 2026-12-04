@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
+import { ArrowRight, CircleAlert, Info } from 'lucide-react';
 import { Link, Navigate, useLocation } from 'react-router';
 
 import { errorMessage, login, register, takeNotice } from '../api';
@@ -46,19 +47,28 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
 
   return (
     <div className="auth">
-      <h1>{isRegister ? 'Create an account' : 'Log in'}</h1>
+      <div className="auth-head">
+        <h1>{isRegister ? 'Create an account' : 'Log in'}</h1>
+        <p className="muted">
+          {isRegister
+            ? 'Start with your profile, then validate an idea or let the agents find some for you.'
+            : 'Welcome back. Log in to see your ideas and verdicts.'}
+        </p>
+      </div>
       {notice && (
-        <p className="callout" role="status">
+        <p className="callout tone-warn notice" role="status">
+          <Info size={16} aria-hidden="true" />
           {notice}
         </p>
       )}
-      <form className="panel form" onSubmit={(event) => void submit(event)} noValidate>
+      <form className="form" onSubmit={(event) => void submit(event)} noValidate>
         <div className="field">
           <label htmlFor={`${id}-email`}>Email</label>
           <input
             id={`${id}-email`}
             type="email"
             autoComplete="email"
+            placeholder="you@university.edu"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             required
@@ -96,16 +106,16 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
         )}
         {error && (
           <p className="field-error" role="alert">
+            <CircleAlert size={16} />
             {error}
           </p>
         )}
-        <div className="actions">
-          <button type="submit" className="primary" disabled={busy}>
-            {busy ? 'Please wait…' : isRegister ? 'Register' : 'Log in'}
-          </button>
-        </div>
+        <button type="submit" className="primary large" disabled={busy}>
+          {busy ? 'Please wait…' : isRegister ? 'Register' : 'Log in'}
+          {!busy && <ArrowRight size={16} />}
+        </button>
       </form>
-      <p>
+      <p className="auth-switch">
         {isRegister ? (
           <>
             Already have an account? <Link to="/login">Log in</Link>

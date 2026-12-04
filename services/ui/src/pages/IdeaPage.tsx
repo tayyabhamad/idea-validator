@@ -1,12 +1,15 @@
+import { ClipboardCheck, GitCompareArrows } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { errorMessage, evidenceFor, listVersions, startValidate } from '../api';
 import { VerdictBadge } from '../components/Badges';
+import { PageHeader } from '../components/PageHeader';
 import { Empty, ErrorMessage, Loading } from '../components/States';
 import { VerdictWorkspace } from '../components/VerdictWorkspace';
 import { useLoad } from '../hooks/useLoad';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { formatDay } from '../lib/labels';
 
 /** The verdict card of one stored idea version, reached from Discover, History and Compare. */
 export function IdeaPage() {
@@ -41,14 +44,14 @@ export function IdeaPage() {
     }
   }
 
-  if (versions.status === 'loading') return <Loading label="Loading the idea" />;
+  if (versions.status === 'loading') return <Loading label="Loading the idea" lines={5} />;
   if (versions.status === 'error') return <ErrorMessage message={versions.error} onRetry={versions.reload} />;
   if (!selected) {
     return (
       <Empty title="This idea has no versions.">
-        <p>
-          <Link to="/history">Back to history</Link>
-        </p>
+        <Link className="btn" to="/history">
+          Back to history
+        </Link>
       </Empty>
     );
   }
@@ -56,30 +59,51 @@ export function IdeaPage() {
 
   return (
     <>
-      <h1>{selected.title || 'Idea'}</h1>
-      {selected.text && <p className="lead idea-text">{selected.text}</p>}
+      <PageHeader title={selected.title || 'Idea'} eyebrow={`Idea · ${list.length} ${list.length === 1 ? 'version' : 'versions'}`}>
+        <Link className="btn ghost" to={`/compare?a=${encodeURIComponent(ideaId)}`}>
+          <GitCompareArrows size={16} />
+          Compare
+        </Link>
+      </PageHeader>
 
-      {list.length > 1 && (
-        <nav aria-label="Versions of this idea">
-          <ul className="versions">
-            {list.map((version) => (
-              <li key={version.version}>
-                <Link
-                  to={`/ideas/${encodeURIComponent(ideaId)}?version=${version.version}`}
-                  aria-current={version.version === currentVersion ? 'page' : undefined}
-                >
-                  Version {version.version}
-                </Link>{' '}
-                {version.verdict ? <VerdictBadge verdict={version.verdict.verdict} /> : <span className="muted">no verdict</span>}
-                {version.change_note && <span className="muted"> {version.change_note}</span>}
-              </li>
-            ))}
-          </ul>
-        </nav>
-      )}
+      <div className={`idea-top${list.length > 1 ? ' has-versions' : ''}`}>
+        {selected.text && (
+          <section className="panel idea-brief" aria-label="The idea">
+            <p className="eyebrow">The idea</p>
+            <p className="idea-text">{selected.text}</p>
+          </section>
+        )}
+        {list.length > 1 && (
+          <nav className="panel versions-nav" aria-label="Versions of this idea">
+            <p className="eyebrow">Versions</p>
+            <ul className="versions">
+              {list.map((version) => {
+                const current = version.version === currentVersion;
+                return (
+                  <li key={version.version} className={`version-item${current ? ' is-current' : ''}`}>
+                    <div className="version-row">
+                      <Link
+                        to={`/ideas/${encodeURIComponent(ideaId)}?version=${version.version}`}
+                        aria-current={current ? 'page' : undefined}
+                      >
+                        Version {version.version}
+                      </Link>{' '}
+                      {version.verdict ? <VerdictBadge verdict={version.verdict.verdict} /> : <span className="muted">no verdict</span>}
+                    </div>
+                    <span className="version-note">
+                      {version.change_note ? ` ${version.change_note}` : ` Created ${formatDay(version.created_at)}`}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+        )}
+      </div>
 
       {!selected.verdict ? (
-        <Empty title={`Version ${selected.version} has no verdict yet.`}>
+        <Empty title={`Version ${selected.version} has no verdict yet.`} icon={<ClipboardCheck size={22} />}>
+          <p>Run the full validation to score it on the six dimensions.</p>
           {startError && (
             <p className="field-error" role="alert">
               {startError}
@@ -90,7 +114,7 @@ export function IdeaPage() {
           </button>
         </Empty>
       ) : evidence.status === 'loading' ? (
-        <Loading label="Loading the evidence" />
+        <Loading label="Loading the evidence" lines={5} />
       ) : (
         <VerdictWorkspace
           key={viewKey}

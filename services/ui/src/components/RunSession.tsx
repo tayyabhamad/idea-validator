@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import { useEffect, useEffectEvent, useMemo, useState } from 'react';
 
 import { answerRun, approveRun, errorMessage } from '../api';
@@ -19,7 +20,7 @@ interface RunSessionProps {
 
 /**
  * One run from start to finish: the live panel, the clarifying questions when the run asks
- * them, and the approval prompt when it wants to spend more.
+ * them (above the panel, where they are seen), and the approval prompt when it wants to spend more.
  */
 export function RunSession({ runId, kind, onDone, onDismiss }: RunSessionProps) {
   const run = useRun(runId);
@@ -51,16 +52,6 @@ export function RunSession({ runId, kind, onDone, onDismiss }: RunSessionProps) 
   const stopped = status?.status === 'failed' || run.connection === 'lost';
   return (
     <div className="run-session">
-      <RunPanel
-        kind={kind}
-        status={status}
-        summary={summary}
-        events={events}
-        dropped={run.dropped}
-        connection={run.connection}
-        error={run.error}
-        onReconnect={run.reconnect}
-      />
       {status?.status === 'waiting_answer' && status.questions.length > 0 && (
         <QuestionsForm
           key={status.questions.map((question) => question.id).join('|')}
@@ -79,9 +70,20 @@ export function RunSession({ runId, kind, onDone, onDismiss }: RunSessionProps) 
           onDecide={(approve) => void act(() => approveRun(runId, approve))}
         />
       )}
+      <RunPanel
+        kind={kind}
+        status={status}
+        summary={summary}
+        events={events}
+        dropped={run.dropped}
+        connection={run.connection}
+        error={run.error}
+        onReconnect={run.reconnect}
+      />
       {stopped && onDismiss && (
         <div className="actions">
           <button type="button" onClick={onDismiss}>
+            <X size={16} />
             Close this run
           </button>
         </div>

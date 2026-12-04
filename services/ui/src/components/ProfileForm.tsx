@@ -1,4 +1,6 @@
+import { CircleAlert, Clock, Save, Target, Wrench } from 'lucide-react';
 import { useId, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { FormEvent } from 'react';
 
 import { errorMessage } from '../api';
@@ -49,6 +51,23 @@ export function totalHours(hoursPerWeek: number, weeks: number, teamSize: number
   return hoursPerWeek * weeks * teamSize;
 }
 
+function Section({ icon, title, hint, children }: { icon: ReactNode; title: string; hint: string; children: ReactNode }) {
+  return (
+    <section className="form-section">
+      <div className="form-section-head">
+        <span className="icon-tile small" aria-hidden="true">
+          {icon}
+        </span>
+        <div>
+          <h2>{title}</h2>
+          <p className="hint">{hint}</p>
+        </div>
+      </div>
+      <div className="form-section-body">{children}</div>
+    </section>
+  );
+}
+
 export function ProfileForm({ initial, onSave }: ProfileFormProps) {
   const id = useId();
   const [numbers, setNumbers] = useState<Record<NumberField, string>>({
@@ -69,9 +88,7 @@ export function ProfileForm({ initial, onSave }: ProfileFormProps) {
     string | null
   >;
   const valid = NUMBER_FIELDS.every((field) => errors[field] === null);
-  const total = valid
-    ? totalHours(Number(numbers.hours_per_week), Number(numbers.weeks_available), Number(numbers.team_size))
-    : null;
+  const total = valid ? totalHours(Number(numbers.hours_per_week), Number(numbers.weeks_available), Number(numbers.team_size)) : null;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -102,92 +119,107 @@ export function ProfileForm({ initial, onSave }: ProfileFormProps) {
   }
 
   return (
-    <form className="panel form" onSubmit={(event) => void submit(event)} noValidate aria-label="Profile">
-      <TagInput
-        label="Skills"
-        hint="What the team can already do, for example python, react, sql."
-        itemName="skill"
-        values={skills}
-        onChange={setSkills}
-      />
+    <form className="panel form profile-form" onSubmit={(event) => void submit(event)} noValidate aria-label="Profile">
+      <Section
+        icon={<Wrench size={16} />}
+        title="Skills and interests"
+        hint="Ideas are matched to what you can build and the topics you care about."
+      >
+        <TagInput
+          label="Skills"
+          hint="What the team can already do, for example python, react, sql."
+          itemName="skill"
+          placeholder="Type and press Enter"
+          values={skills}
+          onChange={setSkills}
+        />
+        <TagInput
+          label="Interests"
+          hint="Topics or niches to look in, for example developer tools, education."
+          itemName="interest"
+          placeholder="Type and press Enter"
+          values={interests}
+          onChange={setInterests}
+        />
+      </Section>
 
-      <div className="field-row">
-        {NUMBER_FIELDS.map((field) => {
-          const limits = LIMITS[field];
-          const error = submitted ? errors[field] : null;
-          return (
-            <div className="field" key={field}>
-              <label htmlFor={`${id}-${field}`}>{limits.label}</label>
-              <input
-                id={`${id}-${field}`}
-                type="number"
-                inputMode={limits.integer ? 'numeric' : 'decimal'}
-                min={limits.min}
-                max={limits.max}
-                step={limits.step}
-                value={numbers[field]}
-                onChange={(event) => setNumbers({ ...numbers, [field]: event.target.value })}
-                aria-invalid={error ? true : undefined}
-                aria-describedby={error ? `${id}-${field}-error` : undefined}
-                required
-              />
-              {error && (
-                <p className="field-error" id={`${id}-${field}-error`}>
-                  {error}
-                </p>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      <p className="total-hours">
-        Total hours:{' '}
-        <output htmlFor={NUMBER_FIELDS.map((field) => `${id}-${field}`).join(' ')}>
-          {total === null ? '—' : formatNumber(total)}
-        </output>
-        <span className="hint"> (hours per week × weeks × team size). The feasibility gate compares this with the build effort.</span>
-      </p>
-
-      <div className="field-row">
-        <div className="field">
-          <label htmlFor={`${id}-compute`}>Compute</label>
-          <select id={`${id}-compute`} value={compute} onChange={(event) => setCompute(event.target.value as Compute)}>
-            {COMPUTE_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
+      <Section
+        icon={<Clock size={16} />}
+        title="Time and team"
+        hint="The feasibility gate compares the hours you have with the build effort."
+      >
+        <div className="field-row">
+          {NUMBER_FIELDS.map((field) => {
+            const limits = LIMITS[field];
+            const error = submitted ? errors[field] : null;
+            return (
+              <div className="field" key={field}>
+                <label htmlFor={`${id}-${field}`}>{limits.label}</label>
+                <input
+                  id={`${id}-${field}`}
+                  type="number"
+                  inputMode={limits.integer ? 'numeric' : 'decimal'}
+                  min={limits.min}
+                  max={limits.max}
+                  step={limits.step}
+                  value={numbers[field]}
+                  onChange={(event) => setNumbers({ ...numbers, [field]: event.target.value })}
+                  aria-invalid={error ? true : undefined}
+                  aria-describedby={error ? `${id}-${field}-error` : undefined}
+                  required
+                />
+                {error && (
+                  <p className="field-error" id={`${id}-${field}-error`}>
+                    {error}
+                  </p>
+                )}
+              </div>
+            );
+          })}
         </div>
-        <div className="field">
-          <label htmlFor={`${id}-goal`}>Goal</label>
-          <select id={`${id}-goal`} value={goal} onChange={(event) => setGoal(event.target.value as Goal)}>
-            {GOAL_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          <p className="hint">The goal picks the weights of the six dimensions.</p>
+        <div className="total-hours">
+          <span className="eyebrow">Total hours</span>
+          <output htmlFor={NUMBER_FIELDS.map((field) => `${id}-${field}`).join(' ')}>{total === null ? '—' : formatNumber(total)}</output>
+          <span className="hint">Hours per week × weeks × team size.</span>
         </div>
-      </div>
+      </Section>
 
-      <TagInput
-        label="Interests"
-        hint="Topics or niches to look in, for example developer tools, education."
-        itemName="interest"
-        values={interests}
-        onChange={setInterests}
-      />
+      <Section icon={<Target size={16} />} title="Goal and compute" hint="The goal sets the weights of the six dimensions.">
+        <div className="field-row">
+          <div className="field">
+            <label htmlFor={`${id}-goal`}>Goal</label>
+            <select id={`${id}-goal`} value={goal} onChange={(event) => setGoal(event.target.value as Goal)}>
+              {GOAL_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <p className="hint">The goal picks the weights of the six dimensions.</p>
+          </div>
+          <div className="field">
+            <label htmlFor={`${id}-compute`}>Compute</label>
+            <select id={`${id}-compute`} value={compute} onChange={(event) => setCompute(event.target.value as Compute)}>
+              {COMPUTE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <p className="hint">The feasibility score checks whether an idea needs more compute than this.</p>
+          </div>
+        </div>
+      </Section>
 
       {saveError && (
         <p className="field-error" role="alert">
+          <CircleAlert size={16} />
           {saveError}
         </p>
       )}
-      <div className="actions">
+      <div className="actions form-actions">
         <button type="submit" className="primary" disabled={saving}>
+          <Save size={16} />
           {saving ? 'Saving…' : 'Save profile'}
         </button>
       </div>

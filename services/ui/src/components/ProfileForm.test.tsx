@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -23,7 +23,8 @@ describe('ProfileForm', () => {
     expect(screen.getByLabelText('Team size')).toHaveValue(2);
     expect(screen.getByLabelText('Compute')).toHaveValue('laptop');
     expect(screen.getByLabelText('Goal')).toHaveValue('portfolio');
-    expect(screen.getByRole('list', { name: 'Skills: 3 added' })).toHaveTextContent(/^python.react.sql.$/);
+    const skills = within(screen.getByRole('list', { name: 'Skills: 3 added' })).getAllByRole('listitem');
+    expect(skills.map((item) => item.textContent)).toEqual(['python', 'react', 'sql']);
     // 10 hours x 12 weeks x 2 people
     expect(total()).toBe('240');
   });

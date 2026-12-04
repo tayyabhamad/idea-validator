@@ -1,8 +1,10 @@
+import { ArrowLeftRight, ArrowRight, GitCompareArrows, Lightbulb } from 'lucide-react';
 import { useId } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
 import { compare, listIdeas } from '../api';
 import { CompareTable } from '../components/CompareTable';
+import { PageHeader } from '../components/PageHeader';
 import { Empty, ErrorMessage, Loading } from '../components/States';
 import { useLoad } from '../hooks/useLoad';
 import { usePageTitle } from '../hooks/usePageTitle';
@@ -17,19 +19,17 @@ export function ComparePage() {
   const ready = a !== '' && b !== '' && a !== b;
   const result = useLoad(ready ? `compare:${a}:${b}` : null, (signal) => compare(a, b, signal));
 
-  function pick(side: 'a' | 'b', value: string) {
-    const next = { a, b, [side]: value };
+  function choose(next: { a: string; b: string }) {
     setParams(Object.fromEntries(Object.entries(next).filter(([, item]) => item !== '')));
   }
 
   return (
     <>
-      <h1>Compare two ideas</h1>
-      <p className="lead">Pick two ideas to see their six dimension scores side by side.</p>
+      <PageHeader title="Compare two ideas" lead="Pick two ideas to see their verdicts and six dimension scores side by side." />
       {ideas.status === 'loading' && <Loading label="Loading your ideas" />}
       {ideas.status === 'error' && <ErrorMessage message={ideas.error} onRetry={ideas.reload} />}
       {ideas.status === 'ready' && ideas.data.length < 2 && (
-        <Empty title="You need two ideas to compare.">
+        <Empty title="You need two ideas to compare." icon={<GitCompareArrows size={22} />}>
           <p>
             <Link to="/discover">Discover ideas</Link> or <Link to="/validate">validate your own</Link>.
           </p>
@@ -37,11 +37,20 @@ export function ComparePage() {
       )}
       {ideas.status === 'ready' && ideas.data.length >= 2 && (
         <>
-          <div className="panel form field-row">
+          <div className="panel compare-picker">
             {(['a', 'b'] as const).map((side) => (
               <div className="field" key={side}>
-                <label htmlFor={`${id}-${side}`}>{side === 'a' ? 'First idea' : 'Second idea'}</label>
-                <select id={`${id}-${side}`} value={side === 'a' ? a : b} onChange={(event) => pick(side, event.target.value)}>
+                <div className="side-head">
+                  <span className={`side-tag side-${side}`} aria-hidden="true">
+                    {side.toUpperCase()}
+                  </span>
+                  <label htmlFor={`${id}-${side}`}>{side === 'a' ? 'First idea' : 'Second idea'}</label>
+                </div>
+                <select
+                  id={`${id}-${side}`}
+                  value={side === 'a' ? a : b}
+                  onChange={(event) => choose(side === 'a' ? { a: event.target.value, b } : { a, b: event.target.value })}
+                >
                   <option value="">Choose an idea</option>
                   {ideas.data.map((idea) => (
                     <option key={idea.id} value={idea.id}>
@@ -51,19 +60,36 @@ export function ComparePage() {
                 </select>
               </div>
             ))}
+            <button
+              type="button"
+              className="icon-btn swap-btn"
+              onClick={() => choose({ a: b, b: a })}
+              disabled={a === '' && b === ''}
+              aria-label="Swap the two ideas"
+              title="Swap the two ideas"
+            >
+              <ArrowLeftRight size={18} />
+            </button>
           </div>
           {a !== '' && a === b && <p className="field-error">Choose two different ideas.</p>}
-          {!ready && a !== b && <p className="hint">Choose both ideas to see the comparison.</p>}
-          {ready && result.status === 'loading' && <Loading label="Comparing" />}
+          {!ready && a !== b && (
+            <Empty title="Choose two ideas" icon={<Lightbulb size={22} />}>
+              <p>Choose both ideas to see the comparison.</p>
+            </Empty>
+          )}
+          {ready && result.status === 'loading' && <Loading label="Comparing" lines={5} />}
           {ready && result.status === 'error' && <ErrorMessage message={result.error} onRetry={result.reload} />}
           {ready && result.status === 'ready' && (
             <>
               <CompareTable result={result.data} />
-              <p>
-                Open the cards: <Link to={`/ideas/${encodeURIComponent(result.data.a.idea_id)}`}>{result.data.a.title}</Link>
-                {' · '}
-                <Link to={`/ideas/${encodeURIComponent(result.data.b.idea_id)}`}>{result.data.b.title}</Link>
-              </p>
+              <div className="compare-links">
+                {[result.data.a, result.data.b].map((side) => (
+                  <Link key={side.idea_id} className="btn ghost small" to={`/ideas/${encodeURIComponent(side.idea_id)}`}>
+                    Open {side.title}
+                    <ArrowRight size={14} />
+                  </Link>
+                ))}
+              </div>
             </>
           )}
         </>

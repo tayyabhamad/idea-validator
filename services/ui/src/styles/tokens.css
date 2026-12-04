@@ -1,89 +1,134 @@
-/* Design tokens. Light by default, dark when the system asks for it. */
+/*
+ * Design tokens. Every colour is written once as light-dark(light, dark). The root follows the
+ * operating system until the user picks a theme, which sets data-theme on <html> (lib/theme.ts).
+ */
 :root {
   color-scheme: light dark;
 
-  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-mono: ui-monospace, 'Cascadia Mono', Consolas, 'Liberation Mono', monospace;
+  /* Type */
+  --font: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Consolas, 'Liberation Mono', monospace;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.875rem;
+  --text-base: 0.9375rem;
+  --text-lg: 1.0625rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
 
+  /* Space, radius, size */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
   --space-5: 1.5rem;
   --space-6: 2rem;
-  --radius: 6px;
-  --content-width: 64rem;
+  --space-7: 2.5rem;
+  --space-8: 3rem;
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --radius-full: 999px;
+  --control-height: 2.5rem;
+  --sidebar-width: 15.5rem;
+  --topbar-height: 3.5rem;
+  --content-width: 72rem;
 
-  --bg: #f6f7f9;
-  --surface: #ffffff;
-  --surface-alt: #eef0f4;
-  --border: #c9ced8;
-  --text: #171b24;
-  --muted: #535c6b;
-  --accent: #1d4ed8;
-  --accent-text: #ffffff;
-  --focus: #b45309;
-  --track: #dde1e8;
+  /* Surfaces and text */
+  --bg: light-dark(#f6f7fb, #0b0e14);
+  --surface: light-dark(#ffffff, #131722);
+  --surface-2: light-dark(#f3f4f8, #1a1f2c);
+  --surface-3: light-dark(#e8eaf1, #252c3c);
+  --border: light-dark(#e2e5ee, #262d3d);
+  --border-strong: light-dark(#c9cedb, #3a4460);
+  --text: light-dark(#0f172a, #e8ebf3);
+  --muted: light-dark(#4a5568, #a9b1c4);
+  --subtle: light-dark(#667085, #8a94aa);
+  --track: light-dark(#e6e9f0, #2a3142);
+  --overlay: light-dark(rgb(15 23 42 / 45%), rgb(0 0 0 / 60%));
 
-  --good-fg: #14532d;
-  --good-bg: #dcfce7;
-  --good-line: #15803d;
-  --warn-fg: #713f12;
-  --warn-bg: #fef3c7;
-  --warn-line: #b45309;
-  --bad-fg: #7f1d1d;
-  --bad-bg: #fee2e2;
-  --bad-line: #b91c1c;
-  --neutral-fg: #1e293b;
-  --neutral-bg: #e2e8f0;
-  --neutral-line: #475569;
+  /* Brand */
+  --brand: light-dark(#4f46e5, #818cf8);
+  --brand-hover: light-dark(#4338ca, #a5b4fc);
+  --brand-soft: light-dark(#eef0ff, #1d2142);
+  --brand-soft-hover: light-dark(#e2e5ff, #262b55);
+  --brand-text: light-dark(#3730a3, #c7d2fe);
+  --on-brand: light-dark(#ffffff, #0b1020);
+  --focus: light-dark(#4f46e5, #a5b4fc);
+  --focus-halo: light-dark(rgb(79 70 229 / 22%), rgb(165 180 252 / 28%));
+
+  /* Status: text, soft background, line, and a solid fill with the text that goes on it */
+  --good-fg: light-dark(#166534, #86efac);
+  --good-bg: light-dark(#ecfdf3, #0f2a1c);
+  --good-line: light-dark(#16a34a, #22c55e);
+  --good-solid: light-dark(#15803d, #22c55e);
+  --good-on: light-dark(#ffffff, #052e16);
+  --warn-fg: light-dark(#92400e, #fcd34d);
+  --warn-bg: light-dark(#fff8e6, #2c2209);
+  --warn-line: light-dark(#d97706, #f59e0b);
+  --warn-solid: light-dark(#b45309, #f59e0b);
+  --warn-on: light-dark(#ffffff, #291a02);
+  --bad-fg: light-dark(#991b1b, #fca5a5);
+  --bad-bg: light-dark(#fef2f2, #331416);
+  --bad-line: light-dark(#dc2626, #ef4444);
+  --bad-solid: light-dark(#b91c1c, #f87171);
+  --bad-on: light-dark(#ffffff, #2a0707);
+  --neutral-fg: light-dark(#334155, #cbd5e1);
+  --neutral-bg: light-dark(#f1f4f9, #1e2533);
+  --neutral-line: light-dark(#64748b, #94a3b8);
+  --neutral-solid: light-dark(#475569, #94a3b8);
+  --neutral-on: light-dark(#ffffff, #0f172a);
+
+  /* Elevation */
+  --shadow-color: light-dark(rgb(15 23 42 / 8%), rgb(0 0 0 / 45%));
+  --shadow-xs: 0 1px 2px var(--shadow-color);
+  --shadow-sm: 0 1px 2px var(--shadow-color), 0 2px 6px var(--shadow-color);
+  --shadow-md: 0 4px 10px var(--shadow-color), 0 12px 28px var(--shadow-color);
+  --shadow-lg: 0 10px 24px var(--shadow-color), 0 24px 56px var(--shadow-color);
+
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #11141a;
-    --surface: #1a1e27;
-    --surface-alt: #232834;
-    --border: #3a4252;
-    --text: #e7eaf0;
-    --muted: #a6afbd;
-    --accent: #8fb4ff;
-    --accent-text: #0b1220;
-    --focus: #fbbf24;
-    --track: #303746;
-
-    --good-fg: #bbf7d0;
-    --good-bg: #123b22;
-    --good-line: #4ade80;
-    --warn-fg: #fde68a;
-    --warn-bg: #4a3209;
-    --warn-line: #fbbf24;
-    --bad-fg: #fecaca;
-    --bad-bg: #4c1717;
-    --bad-line: #f87171;
-    --neutral-fg: #e2e8f0;
-    --neutral-bg: #2b3342;
-    --neutral-line: #94a3b8;
-  }
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
 }
 
 .tone-good {
   --tone-fg: var(--good-fg);
   --tone-bg: var(--good-bg);
   --tone-line: var(--good-line);
+  --tone-solid: var(--good-solid);
+  --tone-on: var(--good-on);
 }
 .tone-warn {
   --tone-fg: var(--warn-fg);
   --tone-bg: var(--warn-bg);
   --tone-line: var(--warn-line);
+  --tone-solid: var(--warn-solid);
+  --tone-on: var(--warn-on);
 }
 .tone-bad {
   --tone-fg: var(--bad-fg);
   --tone-bg: var(--bad-bg);
   --tone-line: var(--bad-line);
+  --tone-solid: var(--bad-solid);
+  --tone-on: var(--bad-on);
 }
 .tone-neutral {
   --tone-fg: var(--neutral-fg);
   --tone-bg: var(--neutral-bg);
   --tone-line: var(--neutral-line);
+  --tone-solid: var(--neutral-solid);
+  --tone-on: var(--neutral-on);
+}
+.tone-brand {
+  --tone-fg: var(--brand-text);
+  --tone-bg: var(--brand-soft);
+  --tone-line: var(--brand);
+  --tone-solid: var(--brand);
+  --tone-on: var(--on-brand);
 }
