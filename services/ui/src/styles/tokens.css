@@ -1,0 +1,89 @@
+/* Design tokens. Light by default, dark when the system asks for it. */
+:root {
+  color-scheme: light dark;
+
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', Consolas, 'Liberation Mono', monospace;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --radius: 6px;
+  --content-width: 64rem;
+
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-alt: #eef0f4;
+  --border: #c9ced8;
+  --text: #171b24;
+  --muted: #535c6b;
+  --accent: #1d4ed8;
+  --accent-text: #ffffff;
+  --focus: #b45309;
+  --track: #dde1e8;
+
+  --good-fg: #14532d;
+  --good-bg: #dcfce7;
+  --good-line: #15803d;
+  --warn-fg: #713f12;
+  --warn-bg: #fef3c7;
+  --warn-line: #b45309;
+  --bad-fg: #7f1d1d;
+  --bad-bg: #fee2e2;
+  --bad-line: #b91c1c;
+  --neutral-fg: #1e293b;
+  --neutral-bg: #e2e8f0;
+  --neutral-line: #475569;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11141a;
+    --surface: #1a1e27;
+    --surface-alt: #232834;
+    --border: #3a4252;
+    --text: #e7eaf0;
+    --muted: #a6afbd;
+    --accent: #8fb4ff;
+    --accent-text: #0b1220;
+    --focus: #fbbf24;
+    --track: #303746;
+
+    --good-fg: #bbf7d0;
+    --good-bg: #123b22;
+    --good-line: #4ade80;
+    --warn-fg: #fde68a;
+    --warn-bg: #4a3209;
+    --warn-line: #fbbf24;
+    --bad-fg: #fecaca;
+    --bad-bg: #4c1717;
+    --bad-line: #f87171;
+    --neutral-fg: #e2e8f0;
+    --neutral-bg: #2b3342;
+    --neutral-line: #94a3b8;
+  }
+}
+
+.tone-good {
+  --tone-fg: var(--good-fg);
+  --tone-bg: var(--good-bg);
+  --tone-line: var(--good-line);
+}
+.tone-warn {
+  --tone-fg: var(--warn-fg);
+  --tone-bg: var(--warn-bg);
+  --tone-line: var(--warn-line);
+}
+.tone-bad {
+  --tone-fg: var(--bad-fg);
+  --tone-bg: var(--bad-bg);
+  --tone-line: var(--bad-line);
+}
+.tone-neutral {
+  --tone-fg: var(--neutral-fg);
+  --tone-bg: var(--neutral-bg);
+  --tone-line: var(--neutral-line);
+}
