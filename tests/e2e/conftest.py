@@ -66,6 +66,9 @@ async def system(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterat
     monkeypatch.setenv("OPENROUTER_API_KEY", "e2e-not-a-real-key")
     for name in UNSET:
         monkeypatch.delenv(name, raising=False)
+    # model-server (llama.cpp with the fine-tuned GGUF) is not part of this process, so the scorer
+    # uses its hosted backend here, whatever config/models.yaml says; that model is faked below.
+    monkeypatch.setenv("SCORER_BACKEND", "hosted")
     if importlib.util.find_spec("sniffio") is None:
         # httpx's ASGI transport tries `import sniffio` for every request. Where it is not installed, each
         # failed import searches the whole module path again (several milliseconds a request with this
@@ -118,7 +121,7 @@ async def system(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterat
     # agentops: trace files in a temporary folder, the in-memory run index
     ops = OpsService(trace_dir=tmp_path / "traces", index=InMemoryTraceIndex())
     monkeypatch.setattr(agentops_main, "_service", ops)
-    # scorer: the hosted backend of config/models.yaml
+    # scorer: read its config again, so SCORER_BACKEND above applies
     monkeypatch.setattr(scorer_main, "_config", None)
 
     apps: dict[str, Any] = {
