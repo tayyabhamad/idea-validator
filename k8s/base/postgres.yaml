@@ -1,7 +1,7 @@
 # PostgreSQL: schemas app (profile), kb, analyst, ops (agentops). One replica with its own volume.
 # The password comes from the Secret iv-secrets (scripts/create_secrets.sh); it is not in this file.
 #
-# requests/limits are PROVISIONAL until measured with scripts/measure_resources.sh.
+# requests/limits: checked on 2026-12-05 against two measurements under load (k8s/measurements/).
 apiVersion: v1
 kind: Service
 metadata:
@@ -82,7 +82,7 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 3
-          resources:                 # PROVISIONAL
+          resources:
             requests:
               cpu: 100m
               memory: 256Mi

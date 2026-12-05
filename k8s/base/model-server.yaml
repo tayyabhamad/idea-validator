@@ -4,7 +4,7 @@
 # internet egress). scripts/import_model.sh copies it onto the model-store volume with the Job in
 # k8s/jobs/model-import, then starts this Deployment.
 #
-# requests/limits are PROVISIONAL until measured with scripts/measure_resources.sh.
+# requests/limits: checked on 2026-12-05 against two measurements under load (k8s/measurements/).
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -86,7 +86,7 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 3
-          resources:                     # PROVISIONAL (file size plus context; see docs/research/01-fine-tuning.md)
+          resources:                     # the local overlay sets the measured values
             requests:
               cpu: 500m
               memory: 2Gi

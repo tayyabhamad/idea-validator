@@ -11,7 +11,7 @@
 # `EVAL_RESULT {"metrics": {...}, "passed": true|false}`. scripts/check_eval.sh reads that line
 # and compares it with eval/results/baseline.json (scripts/compare_baseline.py).
 #
-# requests/limits are PROVISIONAL until measured with scripts/measure_resources.sh.
+# requests/limits: not measured; the job did not run during the measurements in k8s/measurements/.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -47,7 +47,7 @@ spec:
           envFrom:
             - configMapRef:
                 name: iv-env           # GATEWAY_URL: the run goes through the gateway
-          resources:                   # PROVISIONAL
+          resources:
             requests:
               cpu: 100m
               memory: 128Mi

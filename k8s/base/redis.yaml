@@ -1,7 +1,7 @@
 # Redis: run event streams (events:<run>), step counters, budgets, cache keys, rate-limit buckets.
 # One replica with its own volume; the append-only file keeps counters and streams across a restart.
 #
-# requests/limits are PROVISIONAL until measured with scripts/measure_resources.sh.
+# requests/limits: checked on 2026-12-05 against two measurements under load (k8s/measurements/).
 apiVersion: v1
 kind: Service
 metadata:
@@ -77,10 +77,10 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 3
             failureThreshold: 3
-          resources:                 # PROVISIONAL
+          resources:
             requests:
               cpu: 50m
-              memory: 64Mi
+              memory: 96Mi         # measured: 60 to 83 Mi under load, more than the first 64 Mi
             limits:
               cpu: 250m
               memory: 256Mi

@@ -96,12 +96,14 @@ replicas:
   - name: agentops
     count: 1
 
-# 3. Requests and limits. PROVISIONAL: these are starting values, not measurements. After the
-#    system has run a few validations, run `bash scripts/measure_resources.sh`, read the file it
-#    writes into k8s/measurements/, and replace the numbers here (request = typical use,
-#    limit = observed peak plus headroom).
+# 3. Requests and limits, set from `bash scripts/measure_resources.sh` (kubectl top every 15 s)
+#    during real runs on 2026-12-05: k8s/measurements/resources-20261205T012414Z.txt (Validate,
+#    Challenge, What-if) and resources-20261205T015422Z.txt (Discover). Rule: request = typical
+#    use under load, memory limit = peak plus at least 50 percent. Measure again after a change
+#    that adds work to a service.
 patches:
-  # Every light Python service (label iv-size=small) at once.
+  # Every light Python service (label iv-size=small) at once. Measured peaks of the ten: at most
+  # 168m CPU (agentops) and 108 Mi (profile); typical use 40 to 100 Mi.
   - target:
       kind: Deployment
       labelSelector: iv-size=small
@@ -117,7 +119,8 @@ patches:
             memory: 256Mi
   # kb loads the ONNX embedder and the reranker, and embeds every new card during ingestion.
   # Measured on 2026-12-05: with a 1Gi limit the pod was OOM-killed in its third ingestion batch
-  # of 200 items. Two processors roughly halve the time of a full ingestion.
+  # of 200 items. Two processors roughly halve the time of a full ingestion. Measured peaks
+  # during searches: 1,996m CPU (it uses the whole limit while embedding and reranking) and 1,028 Mi.
   - target:
       kind: Deployment
       name: kb
@@ -131,8 +134,10 @@ patches:
           limits:
             cpu: "2"
             memory: 2Gi
-  # model-server: the GGUF file (about 1.1 GB) plus context. The laptop gives WSL 6 processors,
-  # so the model gets 3 and the rest stays for the other pods. LLAMA_THREADS follows the CPU limit.
+  # model-server: the GGUF file (940 MB) plus context. The laptop gives WSL 6 processors, so the
+  # model gets 3 and the rest stays for the other pods. LLAMA_THREADS follows the CPU limit.
+  # Measured with two answers at once: 2,999m CPU (the whole limit, by design) and 868 to 1,045 Mi,
+  # so the request is 1 Gi (was 2 Gi) and the limit 2 Gi (was 3 Gi).
   - target:
       kind: Deployment
       name: model-server
@@ -152,7 +157,7 @@ patches:
                 resources:
                   requests:
                     cpu: 500m
-                    memory: 2Gi
+                    memory: 1Gi
                   limits:
                     cpu: "3"
-                    memory: 3Gi
+                    memory: 2Gi
