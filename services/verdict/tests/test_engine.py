@@ -179,6 +179,13 @@ def test_feasibility_gate_passes_when_effort_equals_hours() -> None:
     assert decide(request(flat(4.0), profile=exact, facts=facts(effort_hours=100)), RULES).gates["feasibility"] == "pass"
 
 
+def test_passed_feasibility_gate_states_the_hours() -> None:
+    team = profile(hours=30, weeks=12, team=3)  # 1080 hours
+    verdict = decide(request(flat(4.0), profile=team, facts=facts(effort_hours=175)), RULES)
+    assert verdict.gates["feasibility"] == "pass"
+    assert verdict.gate_details["feasibility"] == "about 175 h of work, 1080 h available"
+
+
 def test_same_idea_different_students() -> None:
     """A large idea is GO for a team with 200 free hours and NO-GO for a solo student with 20."""
     big = facts(effort_hours=180)
@@ -393,7 +400,7 @@ def test_score_order_in_the_request_does_not_matter() -> None:
 
 def test_verdict_records_versions_and_thresholds() -> None:
     verdict = decide(request(), RULES, rubrics_version="r5")
-    assert verdict.versions == {"engine": "m11@v1", "rubrics": "r5", "profile_weights": "w1"}
+    assert verdict.versions == {"engine": "m11@v2", "rubrics": "r5", "profile_weights": "w1"}
     assert verdict.thresholds == {"T_go": 70, "T_no": 50, "floor": 1.5}
     assert [s.dimension for s in verdict.scores] == list(DIMENSIONS)
 

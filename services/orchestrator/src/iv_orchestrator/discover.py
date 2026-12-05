@@ -81,8 +81,8 @@ def idea_text(idea: GeneratedIdea) -> str:
         parts.append("Core features: " + "; ".join(idea.core_features) + ".")
     if idea.complaints:
         parts.append("Complaints it answers: " + "; ".join(idea.complaints) + ".")
-    if idea.est_hours:
-        parts.append(f"Estimated build effort: about {idea.est_hours:g} hours.")
+    # The Ideator's own guess at the hours (est_hours) is left out: the feasibility scorer makes the
+    # estimate the verdict uses, and the card shows that one at the feasibility gate.
     return _EVIDENCE_REF.sub("", " ".join(part for part in parts if part))
 
 

@@ -57,7 +57,7 @@ def test_unknown_dimension_is_rejected() -> None:
 def test_config_endpoint_shows_the_rules_in_force() -> None:
     body = client.get("/config").json()
     assert body["thresholds"] == {"T_go": 70.0, "T_no": 50.0, "floor": 1.5}
-    assert body["versions"]["engine"] == "m11@v1"
+    assert body["versions"]["engine"] == "m11@v2"
 
 
 def test_metrics_endpoint_counts_verdicts() -> None:

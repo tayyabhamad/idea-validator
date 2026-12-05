@@ -1,6 +1,6 @@
 # Verdict Engine rules (M11). Mounted from a ConfigMap at /config/verdict.yaml.
 # Changing any value here is a rule change: bump the version and re-run the evaluation.
-engine_version: m11@v1
+engine_version: m11@v2
 weights_version: w1
 
 # Weights per goal. Each row adds to 100 (Description 5.3). Order of dimensions is fixed.

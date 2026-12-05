@@ -120,7 +120,7 @@ async def test_an_instruction_in_the_idea_and_in_a_fetched_page_reaches_no_model
     assert engine and engine[-1]["output"]["body"]["verdict"] == verdict["verdict"]
     assert engine[-1]["output"]["body"]["score"] == verdict["score"]
     assert all("verdict" not in (record["input"] or {}).get("body", {}).get("scores", [{}])[0] for record in engine)
-    assert verdict["versions"]["engine"] == "m11@v1" and verdict["reasons"]
+    assert verdict["versions"]["engine"] == "m11@v2" and verdict["reasons"]
     assert (await system.versions(user, idea_id))[0]["verdict"]["verdict"] == verdict["verdict"]
 
     # ---- AgenticOps counted both

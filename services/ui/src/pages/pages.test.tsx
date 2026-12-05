@@ -302,7 +302,9 @@ describe('idea page', () => {
     expect(brief).not.toHaveTextContent('card_');
     expect(within(brief).getByText('Reviews pull requests for small teams.')).toBeInTheDocument();
     const terms = within(brief).getAllByRole('term').map((term) => term.textContent);
-    expect(terms).toEqual(['Target user', 'Core features', 'Complaints it answers', 'Estimated build effort']);
+    // The Ideator's hour guess is not shown: the feasibility gate on the card shows the estimate used.
+    expect(terms).toEqual(['Target user', 'Core features', 'Complaints it answers']);
+    expect(brief).not.toHaveTextContent('120 hours');
     expect(within(brief).getAllByRole('definition')[0]).toHaveTextContent('small dev teams');
     expect(within(within(brief).getAllByRole('definition')[1] as HTMLElement).getAllByRole('listitem')).toHaveLength(2);
   });
