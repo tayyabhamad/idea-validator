@@ -177,3 +177,11 @@ def test_model_and_kb_failures_are_reported_not_hidden(upstreams: Any) -> None:
     before = len(upstreams.llm_calls)
     assert client.post("/ideate", json=request()).status_code == 502
     assert len(upstreams.llm_calls) - before == 2
+
+
+def test_niches_added_for_variety_are_marked_for_the_model(upstreams: Any) -> None:
+    upstreams.search(unrelated_products)
+    ideate(upstreams, [draft("Late Fee Nudger")], variety_niche_ids=["n2"])
+    user = upstreams.user_prompt()
+    assert '"for_variety": true' in user and '"for_variety": false' in user
+    assert "Spread them over different niches" in user

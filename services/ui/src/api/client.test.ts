@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { json, mockGateway } from '../test/gateway';
 import { ApiError, getSession, request, setSession, takeNotice } from './client';
-import { login } from './index';
+import { login, startDiscover } from './index';
 
 describe('api client', () => {
   it('uses the runtime API base and sends the bearer token', async () => {
@@ -41,6 +41,19 @@ describe('api client', () => {
     mockGateway(() => json({ detail: 'invalid email or password' }, 401));
     await expect(login('student@example.test', 'wrong')).rejects.toThrow('invalid email or password');
     expect(takeNotice()).toBeNull();
+  });
+
+  it('starts Discover with the wish and the mixing flag, and leaves out an empty wish', async () => {
+    setSession({ token: 't', user_id: 'u', email: '' });
+    const calls = mockGateway(() => json({ run_id: 'run-1' }));
+    await startDiscover('  Music and audio ');
+    await startDiscover('', false);
+    await startDiscover('   ', true);
+    expect(calls.map((call) => [call.method, call.path, call.body])).toEqual([
+      ['POST', '/discover', { wish: 'Music and audio', explore: true }],
+      ['POST', '/discover', { explore: false }],
+      ['POST', '/discover', { explore: true }],
+    ]);
   });
 
   it('turns FastAPI validation errors into one readable message', async () => {

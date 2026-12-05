@@ -38,6 +38,15 @@ from .config import Rules
 
 GATES = ("evidence", "feasibility", "risk", "duplicate")
 EPS = 1e-9
+# How the reasons name the dimensions. The keys stay in every other field.
+DIMENSION_NAMES = {
+    "demand_pain": "demand and pain",
+    "competition": "competition",
+    "differentiation": "differentiation",
+    "feasibility": "feasibility",
+    "risk": "risk",
+    "learning": "learning and portfolio value",
+}
 
 
 # --------------------------------------------------------------------------- arithmetic
@@ -244,7 +253,7 @@ def evaluate(
     stage = score_stage(values, weights, has_duplicate, rules)
     core.score = round(stage.score, 2)
     core.weakest = stage.weakest
-    core.reasons.append(f"Weighted score {core.score:g} of 100 using the {goal} weights.")
+    core.reasons.append(f"Weighted score {core.score:g} of 100 using the {goal.replace('_', ' ')} weights.")
 
     # 6. Overall confidence.
     confidence = overall_confidence(confs, facts.n_sources, rules)
@@ -256,19 +265,22 @@ def evaluate(
 
     # 7. Thresholds and floor.
     core.label = stage.label
+    weakest = DIMENSION_NAMES.get(stage.weakest or "", stage.weakest or "")
     if stage.label == "GO":
-        core.reasons.append(f"Score is at or above T_go {rules.t_go:g} and no score is below the floor {rules.floor:g}.")
+        core.reasons.append(
+            f"Score is at or above the GO line ({rules.t_go:g}) and no score is below the floor ({rules.floor:g})."
+        )
     elif stage.label == "PIVOT":
         if stage.breaches:
-            core.reasons.append(
-                f"Below the floor {rules.floor:g} on: {', '.join(stage.breaches)}. Weakest dimension: {stage.weakest}."
-            )
+            below = ", ".join(DIMENSION_NAMES.get(name, name) for name in stage.breaches)
+            core.reasons.append(f"Below the floor ({rules.floor:g}) on: {below}. Weakest dimension: {weakest}.")
         else:
             core.reasons.append(
-                f"Score is between T_no {rules.t_no:g} and T_go {rules.t_go:g}. Weakest dimension: {stage.weakest}."
+                f"Score is between the NO-GO line ({rules.t_no:g}) and the GO line ({rules.t_go:g}). "
+                f"Weakest dimension: {weakest}."
             )
     else:
-        core.reasons.append(f"Score is below T_no {rules.t_no:g}.")
+        core.reasons.append(f"Score is below the NO-GO line ({rules.t_no:g}).")
 
     # 8. Sensitivity.
     core.sensitivity = run_sensitivity(values, confs, weights, has_duplicate, rules, core.label)

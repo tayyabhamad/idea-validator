@@ -250,7 +250,9 @@ Each handler's result is stored with a hash of its inputs, so applying a what-if
 `SCORE` (four scorers in parallel) → `VERDICT` (M11) → `CHALLENGE` (Skeptic objects, Critic keeps evidence-backed objections,
 M11 recomputes with the adjustments) → `CARD` (store, emit result) → `DONE`.
 
-**Discover:** `REQUEST` → `NICHES` (analyst match + gaps) → up to 3 rounds of `IDEATE` → `GAP_ANALYSIS` → `SKEPTIC` → `CRITIC`
+**Discover:** `REQUEST` → `NICHES` (the 3 niches the analyst matches to the wish or interests, plus, unless the request sets
+`explore: false`, 3 more picked from the other niches by a hash of the run id, for variety; their gaps are taken in turns per
+niche) → up to 3 rounds of `IDEATE` → `GAP_ANALYSIS` → `SKEPTIC` → `CRITIC`
 (ideas with an evidence-backed fatal objection are dropped) → `VALIDATE_SURVIVORS` (the Validate steps for each survivor,
 bounded parallelism) → `RANK` → `DONE`.
 

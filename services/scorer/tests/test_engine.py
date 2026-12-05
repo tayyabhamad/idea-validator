@@ -343,3 +343,16 @@ def test_backend_comes_from_models_yaml_unless_the_environment_overrides_it() ->
     assert parse_config(raw, "local") == ScorerConfig(backend="local", model="scorer-lora@v1", fallback_tier="agent")
     with pytest.raises(ValueError):
         parse_config(raw, "cloud")
+
+
+def test_a_long_reason_is_cut_after_a_whole_sentence_or_word() -> None:
+    from iv_scorer.engine import clip_reason
+
+    sentences = "The evidence shows real demand. " * 30
+    clipped = clip_reason(sentences, 100)
+    assert clipped.endswith("demand.") and len(clipped) <= 100
+
+    one_sentence = "word " * 60
+    clipped = clip_reason(one_sentence, 100)
+    assert clipped.endswith("word…") and len(clipped) <= 100
+    assert clip_reason("  short\n reason ", 100) == "short reason"

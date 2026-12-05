@@ -14,17 +14,17 @@ from ivcommon.service import create_app
 from ivcommon.trace import Tracer
 
 from .gap_analyst import analyse_gaps
-from .ideator import ideate
+from .ideator import IDEATOR_VERSION, ideate
 from .prompts import load_prompt
 from .skeptic import object_to
 
-PROMPTS = ("ideator", "gap_analyst", "skeptic", "skeptic_challenge")
+PROMPTS = (("ideator", IDEATOR_VERSION), ("gap_analyst", "v1"), ("skeptic", "v1"), ("skeptic_challenge", "v1"))
 tracer = Tracer("ideation")
 
 
 async def _ready() -> bool:
-    for name in PROMPTS:  # a missing prompt file means the pod cannot serve
-        load_prompt(name)
+    for name, version in PROMPTS:  # a missing prompt file means the pod cannot serve
+        load_prompt(name, version)
     return True
 
 

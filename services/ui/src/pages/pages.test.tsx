@@ -120,13 +120,18 @@ describe('profile page', () => {
       return json(profile);
     });
     expect(await screen.findByText(/Current profile version:/)).toHaveTextContent('Current profile version: 3');
-    await userEvent.clear(screen.getByLabelText('Weeks available'));
-    await userEvent.type(screen.getByLabelText('Weeks available'), '10');
+    await userEvent.clear(screen.getByLabelText('Weeks until your deadline'));
+    await userEvent.type(screen.getByLabelText('Weeks until your deadline'), '10');
+    await userEvent.click(screen.getByRole('button', { name: 'Docker' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save profile' }));
 
     await waitFor(() => expect(screen.getByText(/Current profile version:/)).toHaveTextContent('Current profile version: 4. Saved.'));
-    expect(calls.find((call) => call.method === 'PUT')).toMatchObject({ path: '/profile', body: { ...profile, weeks_available: 10 } });
-    expect(screen.getByLabelText('Weeks available')).toHaveValue(10);
+    expect(calls.find((call) => call.method === 'PUT')).toMatchObject({
+      path: '/profile',
+      body: { ...profile, weeks_available: 10, skills: [...profile.skills, 'Docker'] },
+    });
+    expect(screen.getByLabelText('Weeks until your deadline')).toHaveValue(10);
+    expect(screen.getByRole('button', { name: 'Docker' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('starts from the defaults when no profile exists yet', async () => {
@@ -193,7 +198,7 @@ describe('discover page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Find ideas' }));
 
     const results = await screen.findByRole('region', { name: 'Ranked ideas' });
-    expect(calls[0]).toMatchObject({ method: 'POST', path: '/discover', body: { wish: 'tools for teaching assistants' } });
+    expect(calls[0]).toEqual(expect.objectContaining({ method: 'POST', path: '/discover', body: { wish: 'tools for teaching assistants', explore: true } }));
     const items = within(results).getAllByRole('listitem');
     expect(items).toHaveLength(3);
     expect(items[0]).toHaveTextContent('Office hours queue for course staff');
@@ -203,6 +208,39 @@ describe('discover page', () => {
     expect(items[1]).toHaveTextContent('NO-GO');
     expect(items[2]).toHaveTextContent('INSUFFICIENT EVIDENCE');
     expect(items[2]).not.toHaveTextContent('of 100');
+  });
+
+  it('sets the wish from a field chip, leaves it out for Surprise me and sends the mixing switch', async () => {
+    const calls = renderApp('/discover', (call) => (call.path === '/discover' ? json({ run_id: 'run-d3' }) : undefined));
+    const fields = screen.getByRole('group', { name: 'Pick a field or type your own' });
+    expect(within(fields).getAllByRole('button')).toHaveLength(14);
+    expect(within(fields).getByRole('button', { name: 'Surprise me' })).toHaveAttribute('aria-pressed', 'true');
+
+    await userEvent.click(within(fields).getByRole('button', { name: 'Music and audio' }));
+    expect(screen.getByLabelText(/Wish or niche/)).toHaveValue('Music and audio');
+    expect(within(fields).getByRole('button', { name: 'Music and audio' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(within(fields).getByRole('button', { name: 'Surprise me' }));
+    expect(screen.getByLabelText(/Wish or niche/)).toHaveValue('');
+
+    const mix = screen.getByRole('switch', { name: 'Mix in fields outside my interests' });
+    expect(mix).toBeChecked();
+    expect(mix).toHaveAccessibleDescription('Adds a few unrelated niches so the ideas are more varied.');
+    await userEvent.click(mix);
+    expect(mix).not.toBeChecked();
+    await userEvent.click(screen.getByRole('button', { name: 'Find ideas' }));
+    await waitFor(() => expect(calls[0]).toMatchObject({ method: 'POST', path: '/discover' }));
+    expect(calls[0]?.body).toEqual({ explore: false });
+  });
+
+  it('shows the pitch and reason of an idea without evidence references', async () => {
+    const tagged = discoverIdeas.map((idea, index) =>
+      index === 0 ? { ...idea, pitch: `${idea.pitch.replace(/\.$/, '')} [card_da0cb853#c2].`, reason: 'Clear pain [card_77#c1] and easy to build.' } : idea,
+    );
+    renderApp('/discover?run=run-d4', finishedRun(runStatus({ run_id: 'run-d4', kind: 'discover', status: 'done', result: { ideas: tagged } })));
+    const results = await screen.findByRole('region', { name: 'Ranked ideas' });
+    expect(results).toHaveTextContent('Group office-hour questions by topic so staff answer each topic once.');
+    expect(results).toHaveTextContent('Clear pain and easy to build.');
+    expect(results).not.toHaveTextContent('card_');
   });
 
   it('says so when no idea survived', async () => {
@@ -252,6 +290,28 @@ describe('idea page', () => {
     expect(screen.getByRole('link', { name: 'Version 2' }).closest('li')).toHaveTextContent('What-if applied: competition 2 to 3');
     expect(screen.getByRole('link', { name: 'hn-4411#c0' })).toBeInTheDocument();
     expect(calls.map((call) => call.path)).toContain('/runs/run-whatif-1');
+  });
+
+  it('shows the text of a generated idea as labelled parts, without evidence references', async () => {
+    const text =
+      'Reviews pull requests for small teams [card_da0cb853#c2]. Target user: small dev teams. ' +
+      'Core features: review bot; style checks. Complaints it answers: reviews take days [card_da0cb853#c2]. ' +
+      'Estimated build effort: about 120 hours.';
+    renderApp('/ideas/idea-2', (call) => (call.path === '/ideas/idea-2/versions' ? json([{ ...versions['idea-2']?.[0], text }]) : json({ detail: 'run not found' }, 404)));
+    const brief = await screen.findByRole('region', { name: 'The idea' });
+    expect(brief).not.toHaveTextContent('card_');
+    expect(within(brief).getByText('Reviews pull requests for small teams.')).toBeInTheDocument();
+    const terms = within(brief).getAllByRole('term').map((term) => term.textContent);
+    expect(terms).toEqual(['Target user', 'Core features', 'Complaints it answers', 'Estimated build effort']);
+    expect(within(brief).getAllByRole('definition')[0]).toHaveTextContent('small dev teams');
+    expect(within(within(brief).getAllByRole('definition')[1] as HTMLElement).getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('shows text the user typed as it is', async () => {
+    renderApp('/ideas/idea-1', (call) => (call.path === '/ideas/idea-1/versions' ? json(versions['idea-1']) : json({ detail: 'run not found' }, 404)));
+    const brief = await screen.findByRole('region', { name: 'The idea' });
+    expect(brief).toHaveTextContent(versions['idea-1']?.[0]?.text ?? '');
+    expect(within(brief).queryByRole('term')).not.toBeInTheDocument();
   });
 
   it('reads the evidence of an earlier version from its own run', async () => {

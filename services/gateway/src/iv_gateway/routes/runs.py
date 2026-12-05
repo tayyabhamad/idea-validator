@@ -98,7 +98,8 @@ async def validate(user_id: RunStarter, body: ValidateBody) -> RunStarted:
 async def discover(user_id: RunStarter, body: Annotated[DiscoverBody | None, Body()] = None) -> RunStarted:
     """Find ideas for the signed-in user's profile, steered by an optional wish."""
     wish = (body.wish if body else None) or ""
-    return RunStarted(run_id=await start_run("discover", user_id, {"wish": wish}))
+    explore = body.explore if body else True
+    return RunStarted(run_id=await start_run("discover", user_id, {"wish": wish, "explore": explore}))
 
 
 # --------------------------------------------------------------------------- follow

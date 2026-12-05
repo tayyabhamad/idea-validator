@@ -268,7 +268,13 @@ export const ideas: IdeaSummary[] = [
 export const ideaTexts: Record<string, string> = {
   'idea-1':
     'A shared queue for course office hours that groups student questions by topic, so teaching assistants answer one topic at a time.',
-  'idea-2': 'Book shared lab equipment and predict busy weeks from past bookings.',
+  // Written the way Discover stores a generated idea: labelled parts and evidence references.
+  'idea-2':
+    'Book shared lab equipment and see busy weeks before they happen [card_3f9a21c0#c1]. ' +
+    'Target user: lab managers and research students. ' +
+    'Core features: calendar booking per instrument; usage forecast from past bookings; reminders before a slot [card_3f9a21c0#c4]. ' +
+    'Complaints it answers: double bookings on shared machines [card_3f9a21c0#c1]; no way to plan around busy weeks. ' +
+    'Estimated build effort: about 90 hours.',
   'idea-3': 'A marketplace with payments, scheduling, video calls and reviews for every course on campus.',
 };
 
@@ -347,7 +353,7 @@ export const discoverIdeas: DiscoverIdea[] = [
     idea_id: 'idea-2',
     rank: 3,
     title: ideaTwo.title,
-    pitch: 'Booking plus a forecast of busy weeks.',
+    pitch: 'Booking plus a forecast of busy weeks [card_3f9a21c0#c1].',
     verdict: 'INSUFFICIENT_EVIDENCE',
     stability: 'STABLE',
     score: null,

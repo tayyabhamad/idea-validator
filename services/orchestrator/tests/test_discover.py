@@ -5,9 +5,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from iv_orchestrator.discover import idea_text, is_defeating, rank_ideas, unique_refs
+from iv_orchestrator.discover import idea_text, is_defeating, rank_ideas, spread_gaps, unique_refs, variety_niches
 
-from ivcommon.schemas import GeneratedIdea
+from ivcommon.schemas import Gap, GeneratedIdea, Niche
 
 World = Any  # the `world` fixture from conftest.py
 
@@ -236,3 +236,60 @@ def test_a_generated_idea_becomes_scoreable_text() -> None:
     assert idea_text(idea) == (
         "Splits bills. Target user: flatmates. Core features: split; remind. Estimated build effort: about 40 hours."
     )
+
+
+def test_evidence_references_are_left_out_of_the_idea_text() -> None:
+    idea = GeneratedIdea(ref="i1", title="T", pitch="Splits bills.",
+                         complaints=["Flatmates forget who paid [card_da0cb853#c2]", "No reminders [card_b9#c13]"])
+    assert idea_text(idea) == "Splits bills. Complaints it answers: Flatmates forget who paid; No reminders."
+
+
+# --------------------------------------------------------------------------- variety
+
+
+def niche(niche_id: str) -> Niche:
+    return Niche(id=niche_id, name=niche_id)
+
+
+def test_variety_niches_skip_the_matched_ones_and_depend_on_the_run() -> None:
+    everything = [niche(f"n{number}") for number in range(1, 21)]
+    matched = everything[:3]
+
+    first = variety_niches(everything, matched, "run_a")
+
+    assert len(first) == 3 and not {n.id for n in first} & {"n1", "n2", "n3"}
+    assert [n.id for n in variety_niches(everything, matched, "run_a")] == [n.id for n in first]  # repeatable
+    others = {tuple(n.id for n in variety_niches(everything, matched, f"run_{i}")) for i in range(8)}
+    assert len(others) > 1  # other runs pick other niches
+
+
+def test_gaps_are_taken_in_turns_per_niche() -> None:
+    gaps = [Gap(id=f"{n}g{i}", niche_id=n, description="d") for n, count in (("a", 3), ("b", 2), ("c", 1)) for i in range(count)]
+
+    spread = spread_gaps(gaps, ["a", "b", "c"], limit=4)
+
+    assert [gap.id for gap in spread] == ["ag0", "bg0", "cg0", "ag1"]
+
+
+async def test_discover_adds_niches_from_other_fields_by_default(world: World) -> None:
+    world.ideate_rounds = [[generated("i1", "Bill splitter"), generated("i2", "Gym buddy")]]
+
+    status = await world.run("discover", {"wish": "tools for student life"})
+
+    assert status.status == "done"
+    request = world.ideate_requests[0]
+    variety = request["variety_niche_ids"]
+    assert len(variety) == 3 and "n1" not in variety
+    assert [n["id"] for n in request["niches"]] == ["n1", *variety]
+    assert world.count("GET", r"/niches$") == 1
+
+
+async def test_discover_can_stay_with_the_matched_niches(world: World) -> None:
+    world.ideate_rounds = [[generated("i1", "Bill splitter"), generated("i2", "Gym buddy")]]
+
+    status = await world.run("discover", {"wish": "tools for student life", "explore": False})
+
+    assert status.status == "done"
+    request = world.ideate_requests[0]
+    assert request["variety_niche_ids"] == [] and [n["id"] for n in request["niches"]] == ["n1"]
+    assert world.count("GET", r"/niches$") == 0

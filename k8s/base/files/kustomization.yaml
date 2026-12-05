@@ -35,6 +35,7 @@ configMapGenerator:
       - "critic__judge_v1.md=prompts/critic/judge@v1.md"
       - "ideation__gap_analyst_v1.md=prompts/ideation/gap_analyst@v1.md"
       - "ideation__ideator_v1.md=prompts/ideation/ideator@v1.md"
+      - "ideation__ideator_v2.md=prompts/ideation/ideator@v2.md"
       - "ideation__skeptic_v1.md=prompts/ideation/skeptic@v1.md"
       - "ideation__skeptic_challenge_v1.md=prompts/ideation/skeptic_challenge@v1.md"
       - "orchestrator__questions_v1.md=prompts/orchestrator/questions@v1.md"

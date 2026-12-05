@@ -20,6 +20,8 @@ from .prompts import data_block, load_prompt
 from .text import containment, content_words, name_similarity, one_line, title_key
 
 IDEAS = Counter("iv_ideation_ideas_total", "Ideas proposed by the Ideator, by what happened to them", ["outcome"])
+# v2 spreads the ideas over different niches and target users and knows which niches were added for variety.
+IDEATOR_VERSION = "v2"
 
 
 class IdeaDraft(Model):
@@ -52,6 +54,7 @@ def copy_of(idea: GeneratedIdea, hits: list[EvidenceItem], limits: Limits = LIMI
 
 def _prompt_data(request: IdeateRequest) -> dict[str, object]:
     profile = request.profile
+    variety = set(request.variety_niche_ids)
     return {
         "student": {
             "skills": profile.skills,
@@ -63,7 +66,10 @@ def _prompt_data(request: IdeateRequest) -> dict[str, object]:
         },
         "wish": request.wish,
         "niches": [
-            {"id": niche.id, "name": niche.name, "trend": niche.trend_label, "products": niche.size, "terms": niche.top_terms[:6]}
+            {
+                "id": niche.id, "name": niche.name, "trend": niche.trend_label, "products": niche.size,
+                "terms": niche.top_terms[:6], "for_variety": niche.id in variety,
+            }
             for niche in request.niches
         ],
         "gaps": [
@@ -83,7 +89,7 @@ def _prompt_data(request: IdeateRequest) -> dict[str, object]:
 
 
 async def ideate(request: IdeateRequest, tracer: Tracer) -> IdeasPayload:
-    prompt = load_prompt("ideator")
+    prompt = load_prompt("ideator", IDEATOR_VERSION)
     run_id = request.run_id
     niche_of = {evidence_id: gap.niche_id for gap in request.gaps for evidence_id in gap.evidence_ids}
     niche_ids = {niche.id for niche in request.niches}

@@ -409,6 +409,8 @@ class IdeateRequest(Model):
     run_id: str = ""
     profile: StudentProfile
     niches: list[Niche] = Field(default_factory=list)
+    # Niches outside the student's interests, added so the ideas are more varied.
+    variety_niche_ids: list[str] = Field(default_factory=list)
     gaps: list[Gap] = Field(default_factory=list)
     wish: str = ""
     n: int = Field(default=5, ge=1, le=10)

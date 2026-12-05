@@ -67,6 +67,8 @@ spec:
                 path: "ideation/gap_analyst@v1.md"
               - key: "ideation__ideator_v1.md"
                 path: "ideation/ideator@v1.md"
+              - key: "ideation__ideator_v2.md"
+                path: "ideation/ideator@v2.md"
               - key: "ideation__skeptic_v1.md"
                 path: "ideation/skeptic@v1.md"
               - key: "ideation__skeptic_challenge_v1.md"

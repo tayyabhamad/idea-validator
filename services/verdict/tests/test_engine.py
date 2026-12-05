@@ -402,3 +402,15 @@ def test_score_stage_duplicate_recheck_in_sensitivity() -> None:
     values = {**flat(4.5), "differentiation": 3.5}
     assert score_stage(values, RULES.weights["startup"], True, RULES).label == "GO"
     assert score_stage({**values, "differentiation": 2.5}, RULES.weights["startup"], True, RULES).label == "NO-GO"
+
+
+def test_reasons_name_the_lines_and_dimensions_in_plain_words() -> None:
+    go = decide(request(), RULES)
+    assert "Weighted score 70.5 of 100 using the portfolio weights." in go.reasons
+    assert "Score is at or above the GO line (70) and no score is below the floor (1.5)." in go.reasons
+
+    pivot = decide(request({**EXAMPLE, "learning": 1.0, "competition": 2.0, "demand_pain": 3.0}, goal="course_project"), RULES)
+    assert pivot.verdict == "PIVOT"
+    assert any(reason.startswith("Score is between the NO-GO line (50) and the GO line (70).") for reason in pivot.reasons)
+    assert any("using the course project weights" in reason for reason in pivot.reasons)
+    assert not any("T_go" in reason or "T_no" in reason or "_" in reason.split("Weakest dimension:")[-1] for reason in pivot.reasons)
