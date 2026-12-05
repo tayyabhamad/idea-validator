@@ -37,3 +37,4 @@ scorer:
   fallback_tier: agent
   local_slots: 2         # calls on model-server at once (it runs on CPU; parallel answers share the cores)
   local_queue_s: 10      # longer wait for a slot: ask fallback_tier at once (a Discover run sends ~24 scores)
+  hosted_max_tokens: 400 # fallback_tier writes longer answers: at 220, 14 of 27 were cut off mid-string

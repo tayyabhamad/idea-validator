@@ -218,6 +218,21 @@ def test_the_slot_settings_are_read_from_the_config() -> None:
     assert (parse_config({}).local_slots, parse_config({}).local_queue_s) == (2, 10.0)
 
 
+async def test_the_hosted_model_gets_room_for_its_longer_answer(
+    monkeypatch: pytest.MonkeyPatch, evidence: list[EvidenceItem]
+) -> None:
+    """Measured on the cluster: at 220 tokens the hosted model's answer (a longer reason, up to eight
+    ids) was cut off mid-string in 14 of 27 calls, and 7 dimensions abstained."""
+    calls: list[dict[str, Any]] = []
+    monkeypatch.setattr(engine, "llm_json", fake_llm_json(GOOD, calls))
+    config = parse_config({"scorer": {"backend": "hosted", "hosted_max_tokens": 450}})
+
+    await score(request(evidence), config, tracer)
+
+    assert calls[0]["max_tokens"] == 450 and config.max_tokens == 220  # the local model keeps its own limit
+    assert parse_config({}).hosted_max_tokens == 400
+
+
 @respx.mock
 async def test_an_evidence_id_that_was_not_supplied_is_rejected(
     monkeypatch: pytest.MonkeyPatch, evidence: list[EvidenceItem]

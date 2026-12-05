@@ -43,7 +43,10 @@ class ScorerConfig:
     model: str = "scorer-lora@v1"  # recorded on every score the local model produces
     fallback_tier: str = "agent"  # tier of the hosted model, also used as the fallback
     temperature: float = 0.1
-    max_tokens: int = 220
+    max_tokens: int = 220  # the fine-tuned model's answer is short
+    # The hosted model writes a longer reason and cites more ids: at 220 tokens half its answers
+    # were cut off mid-string on the cluster and the dimension abstained.
+    hosted_max_tokens: int = 400
     local_timeout_s: float = 40.0
     # model-server runs on CPU: answers asked at the same time share the cores and all get slow.
     # At most `local_slots` calls go to it at once; a call that waits longer than `local_queue_s`
@@ -63,6 +66,7 @@ def parse_config(raw: dict[str, Any], backend_override: str = "") -> ScorerConfi
         fallback_tier=str(block.get("fallback_tier", "agent")),
         local_slots=max(int(block.get("local_slots", 2)), 1),
         local_queue_s=max(float(block.get("local_queue_s", 10.0)), 0.0),
+        hosted_max_tokens=max(int(block.get("hosted_max_tokens", 400)), 1),
     )
 
 
