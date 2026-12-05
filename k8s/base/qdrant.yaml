@@ -2,7 +2,7 @@
 # The "-unprivileged" image variant runs as user 1000. The volume stays on the cluster node's own
 # filesystem (Qdrant warns about data loss on folders mounted from Windows).
 #
-# requests/limits are PROVISIONAL until measured with scripts/measure_resources.sh.
+# requests/limits: checked on 2026-12-05 against two measurements under load (k8s/measurements/).
 apiVersion: v1
 kind: Service
 metadata:
@@ -81,7 +81,7 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 3
             failureThreshold: 3
-          resources:                 # PROVISIONAL
+          resources:
             requests:
               cpu: 100m
               memory: 256Mi

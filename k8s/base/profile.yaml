@@ -1,8 +1,7 @@
 # M2 Profile, Session, Cache. Runs its Alembic migrations when it starts.
 # Talks to: postgres, redis.
 #
-# requests/limits are PROVISIONAL starting values. Replace them with what
-# scripts/measure_resources.sh records (kubectl top) once the service has run under load.
+# requests/limits: checked on 2026-12-05 against two measurements under load (k8s/measurements/).
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -71,7 +70,7 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 3
-          resources:                       # PROVISIONAL
+          resources:
             requests:
               cpu: 50m
               memory: 128Mi
