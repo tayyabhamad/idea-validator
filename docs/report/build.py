@@ -73,9 +73,10 @@ figure { margin: 6pt 0 8pt; break-inside: avoid; }
 figure img, figure svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
 figcaption { font-size: 8.6pt; color: #4b5563; margin-top: 3pt; text-align: center; }
 .shots { break-before: page; }
-.shot { break-inside: avoid; margin: 0 0 10pt; }
-.shot img { max-width: 100%; max-height: 118mm; border: 1px solid #c9d1d9; display: block; margin: 0 auto; }
+.shot { break-inside: avoid; margin: 0 0 6pt; }
+.shot img { max-width: 100%; max-height: 106mm; border: 1px solid #c9d1d9; display: block; margin: 0 auto; }
 .shot p { font-size: 8.8pt; color: #374151; margin: 3pt 0 0; text-align: center; }
+.shot.tall img { max-height: 232mm; }  /* a long page (verdict card, dashboard): one per page */
 """
 
 PAGE = """<!doctype html>
