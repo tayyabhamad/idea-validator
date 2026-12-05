@@ -107,14 +107,23 @@ describe('VerdictCard', () => {
     expect(screen.getByText('hn-4411#c0')).toBeInTheDocument();
   });
 
-  it('shows the overall score against T_go and T_no, with confidence', () => {
+  it('shows the overall score against the GO and NO-GO lines, with confidence', () => {
     renderCard(borderlineGo);
     const overall = screen.getByRole('region', { name: 'Overall score' });
     expect(overall).toHaveTextContent('70.5 of 100');
-    expect(overall).toHaveTextContent('At or above T_go (70)');
-    expect(within(overall).getByRole('img')).toHaveAccessibleName('Score 70.5 of 100. T_no is 50, T_go is 70.');
+    expect(overall).toHaveTextContent('At or above the GO line (70).');
+    expect(within(overall).getByRole('img')).toHaveAccessibleName('Score 70.5 of 100. The NO-GO line is 50, the GO line is 70.');
     expect(overall).toHaveTextContent('Confidence79%');
     expect(overall).toHaveTextContent('Weakest dimensionCompetition');
+  });
+
+  it('shows a long dimension reason in full', () => {
+    const reason =
+      'Fourteen complaints across three platforms describe the same pain in the last four months. ' +
+      'Most come from course staff who lose track of the queue during busy weeks, and several say they gave up on office hours.';
+    const verdict = { ...borderlineGo, scores: borderlineGo.scores.map((score) => (score.dimension === 'demand_pain' ? { ...score, reason } : score)) };
+    renderCard(verdict);
+    expect(screen.getByText(reason)).toBeInTheDocument();
   });
 
   it('shows the sensitivity result and what flips the verdict', () => {

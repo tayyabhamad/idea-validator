@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { errorMessage, evidenceFor, listVersions, startValidate } from '../api';
 import { VerdictBadge } from '../components/Badges';
+import { IdeaText } from '../components/IdeaText';
 import { PageHeader } from '../components/PageHeader';
 import { Empty, ErrorMessage, Loading } from '../components/States';
 import { VerdictWorkspace } from '../components/VerdictWorkspace';
@@ -70,7 +71,7 @@ export function IdeaPage() {
         {selected.text && (
           <section className="panel idea-brief" aria-label="The idea">
             <p className="eyebrow">The idea</p>
-            <p className="idea-text">{selected.text}</p>
+            <IdeaText text={selected.text} />
           </section>
         )}
         {list.length > 1 && (

@@ -54,17 +54,17 @@ function optionOutcome(option: GoOption, undecided: boolean): string {
 }
 
 function scorePosition(score: number, tGo: number | undefined, tNo: number | undefined): string {
-  if (tGo !== undefined && score >= tGo) return `At or above T_go (${formatNumber(tGo)}).`;
+  if (tGo !== undefined && score >= tGo) return `At or above the GO line (${formatNumber(tGo)}).`;
   if (tNo !== undefined && score >= tNo) {
-    return `Between T_no (${formatNumber(tNo)}) and T_go (${tGo === undefined ? '?' : formatNumber(tGo)}).`;
+    return `Between the NO-GO line (${formatNumber(tNo)}) and the GO line (${tGo === undefined ? '?' : formatNumber(tGo)}).`;
   }
-  if (tNo !== undefined) return `Below T_no (${formatNumber(tNo)}).`;
+  if (tNo !== undefined) return `Below the NO-GO line (${formatNumber(tNo)}).`;
   return '';
 }
 
 const RING = { size: 132, stroke: 11 };
 
-/** The overall score as a ring, with ticks where the NO-GO and GO thresholds are. */
+/** The overall score as a ring, with ticks at the NO-GO line and the GO line. */
 function ScoreRing({ score, tGo, tNo, tone }: { score: number; tGo?: number; tNo?: number; tone: string }) {
   const radius = (RING.size - RING.stroke) / 2;
   const centre = RING.size / 2;
@@ -88,7 +88,7 @@ function ScoreRing({ score, tGo, tNo, tone }: { score: number; tGo?: number; tNo
         height={RING.size}
         viewBox={`0 0 ${RING.size} ${RING.size}`}
         role="img"
-        aria-label={`Score ${formatNumber(score)} of 100. T_no is ${tNo ?? 'not set'}, T_go is ${tGo ?? 'not set'}.`}
+        aria-label={`Score ${formatNumber(score)} of 100. The NO-GO line is ${tNo === undefined ? 'not set' : formatNumber(tNo)}, the GO line is ${tGo === undefined ? 'not set' : formatNumber(tGo)}.`}
       >
         <circle className="ring-track" cx={centre} cy={centre} r={radius} strokeWidth={RING.stroke} fill="none" />
         <circle

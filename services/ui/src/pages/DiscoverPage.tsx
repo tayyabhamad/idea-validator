@@ -1,4 +1,4 @@
-import { ArrowRight, Compass, Lightbulb, Plus, Search, Swords, Trophy } from 'lucide-react';
+import { ArrowRight, Compass, Lightbulb, Plus, Search, Shuffle, Swords, Trophy } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -10,20 +10,34 @@ import { PageHeader } from '../components/PageHeader';
 import { RunSession } from '../components/RunSession';
 import { Empty } from '../components/States';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { stripEvidenceRefs } from '../lib/ideaText';
 import { formatNumber, verdictLook } from '../lib/labels';
 
 const MAX_WISH = 300;
 
-const SUGGESTIONS = [
-  'Tools for teaching assistants',
-  'Developer productivity',
-  'Campus life',
-  'Study and revision',
-  'Open-source maintainers',
+/** Fields a wish can be set to with one click. Surprise me leaves the wish empty. */
+const FIELDS = [
+  'Small businesses',
+  'Students and teachers',
+  'Health and fitness',
+  'Personal finance',
+  'Creators and media',
+  'Music and audio',
+  'Games and puzzles',
+  'Travel, food and maps',
+  'Privacy and security',
+  'Hardware and IoT',
+  'Climate and energy',
+  'Developer tools',
+  'Customer support',
 ];
 
 const STAGES = [
-  { icon: Search, title: 'Find niches', text: 'Matches your skills and interests with niches that have real complaints.' },
+  {
+    icon: Search,
+    title: 'Find niches',
+    text: 'Matches your skills and interests with niches that have real complaints. With mixing on, it adds a few niches from other fields.',
+  },
   { icon: Lightbulb, title: 'Propose ideas', text: 'Drafts ideas for the gaps it finds, in up to three rounds.' },
   { icon: Swords, title: 'Argue against them', text: 'A skeptic objects; ideas with a fatal, backed objection are dropped.' },
   { icon: Trophy, title: 'Validate and rank', text: 'Every survivor gets a full verdict card, then they are ranked.' },
@@ -33,6 +47,8 @@ function IdeaCard({ idea }: { idea: DiscoverIdea }) {
   const look = verdictLook(idea.verdict);
   const href = `/ideas/${encodeURIComponent(idea.idea_id)}`;
   const scored = idea.verdict !== 'INSUFFICIENT_EVIDENCE' && idea.score !== null;
+  const pitch = stripEvidenceRefs(idea.pitch).trim();
+  const reason = stripEvidenceRefs(idea.reason).trim();
   return (
     <li className={`idea-card tone-${look.tone}`}>
       <div className="idea-card-top">
@@ -52,11 +68,11 @@ function IdeaCard({ idea }: { idea: DiscoverIdea }) {
       <h3>
         <Link to={href}>{idea.title}</Link>
       </h3>
-      {idea.pitch && <p className="pitch">{idea.pitch}</p>}
-      {idea.reason && (
+      {pitch && <p className="pitch">{pitch}</p>}
+      {reason && (
         <div className="why-box">
           <p className="eyebrow">Why this verdict</p>
-          <p className="reason">{idea.reason}</p>
+          <p className="reason">{reason}</p>
         </div>
       )}
       <div className="idea-card-actions">
@@ -92,6 +108,7 @@ export function DiscoverPage() {
   const [params, setParams] = useSearchParams();
   const runId = params.get('run');
   const [wish, setWish] = useState('');
+  const [explore, setExplore] = useState(true);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [results, setResults] = useState<{ runId: string; ideas: DiscoverIdea[] } | null>(null);
@@ -102,7 +119,7 @@ export function DiscoverPage() {
     setStarting(true);
     setError(null);
     try {
-      const { run_id } = await startDiscover(wish);
+      const { run_id } = await startDiscover(wish, explore);
       setParams({ run: run_id });
     } catch (failure) {
       setError(errorMessage(failure));
@@ -131,7 +148,7 @@ export function DiscoverPage() {
             <div className="field">
               <label htmlFor={`${id}-wish`}>Wish or niche (optional)</label>
               <p className="hint" id={`${id}-wish-hint`}>
-                For example “tools for teaching assistants”. Leave empty to use only your profile.
+                For example “tools for teaching assistants”. Leave it empty to go by your profile alone.
               </p>
               <div className="search big-search">
                 <Search size={18} aria-hidden="true" />
@@ -146,18 +163,39 @@ export function DiscoverPage() {
                 />
               </div>
             </div>
-            <div className="suggestions" role="group" aria-label="Suggestions">
-              {SUGGESTIONS.map((suggestion) => (
-                <button
-                  key={suggestion}
-                  type="button"
-                  className="chip-btn"
-                  aria-pressed={wish === suggestion}
-                  onClick={() => setWish(suggestion)}
-                >
-                  {suggestion}
+            <div className="field-picker">
+              <p className="hint" id={`${id}-fields`}>
+                Pick a field or type your own
+              </p>
+              <div className="suggestions" role="group" aria-labelledby={`${id}-fields`}>
+                <button type="button" className="chip-btn chip-surprise" aria-pressed={wish.trim() === ''} onClick={() => setWish('')}>
+                  <Shuffle size={14} aria-hidden="true" />
+                  Surprise me
                 </button>
-              ))}
+                {FIELDS.map((field) => (
+                  <button key={field} type="button" className="chip-btn" aria-pressed={wish === field} onClick={() => setWish(field)}>
+                    {field}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="switch-field">
+              <label className="switch">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={explore}
+                  onChange={(event) => setExplore(event.target.checked)}
+                  aria-describedby={`${id}-explore-hint`}
+                />
+                <span className="switch-track" aria-hidden="true">
+                  <span className="switch-thumb" />
+                </span>
+                <span className="switch-label">Mix in fields outside my interests</span>
+              </label>
+              <p className="hint" id={`${id}-explore-hint`}>
+                Adds a few unrelated niches so the ideas are more varied.
+              </p>
             </div>
             {error && (
               <p className="field-error" role="alert">

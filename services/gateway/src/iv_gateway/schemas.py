@@ -63,6 +63,8 @@ class ValidateBody(Model):
 
 class DiscoverBody(Model):
     wish: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = None
+    # Also look in a few niches outside the profile's interests, for more varied ideas.
+    explore: bool = True
 
 
 class ChallengeBody(Model):

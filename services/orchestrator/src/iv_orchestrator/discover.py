@@ -8,6 +8,8 @@ the Validate states EVIDENCE to CARD, a few at a time, and RANK orders the resul
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import re
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
@@ -39,7 +41,10 @@ VERDICT_ORDER: dict[str, int] = {"GO": 0, "PIVOT": 1, "NO-GO": 2, "INSUFFICIENT_
 FATAL_DIMENSIONS = frozenset({"demand_pain", "competition", "risk"})
 STRONG_EVIDENCE_ITEMS = 2
 NICHES_TOP_K = 3
+VARIETY_K = 3  # niches outside the profile's interests, when the run explores
 GAPS_LIMIT = 20
+# Evidence references such as "[card_da0cb853#c2]" in generated text. The ids stay in gap_evidence_ids.
+_EVIDENCE_REF = re.compile(r"\s*\[card_[A-Za-z0-9]+#c\d+\]")
 DEFAULT_WISH = "software project ideas a student can build"
 
 
@@ -68,7 +73,7 @@ def idea_text(idea: GeneratedIdea) -> str:
         parts.append("Complaints it answers: " + "; ".join(idea.complaints) + ".")
     if idea.est_hours:
         parts.append(f"Estimated build effort: about {idea.est_hours:g} hours.")
-    return " ".join(part for part in parts if part)
+    return _EVIDENCE_REF.sub("", " ".join(part for part in parts if part))
 
 
 def unique_refs(ideas: list[GeneratedIdea], taken: set[str], round_no: int) -> list[GeneratedIdea]:
@@ -160,9 +165,38 @@ def request_apply(ctx: RunContext, out: dict[str, Any]) -> None:
         ctx.wish = str(out.get("wish") or "")
 
 
+def variety_niches(all_niches: list[Niche], matched: list[Niche], seed: str, k: int = VARIETY_K) -> list[Niche]:
+    """`k` niches outside the matched ones, for more varied ideas.
+
+    The order comes from a hash of the run id with the niche id: the same run always picks the same
+    niches (a replay gives the same result), and different runs pick different ones.
+    """
+    taken = {niche.id for niche in matched}
+    pool = [niche for niche in all_niches if niche.id not in taken]
+    pool.sort(key=lambda niche: hashlib.sha256(f"{seed}:{niche.id}".encode()).hexdigest())
+    return pool[:k]
+
+
+def spread_gaps(gaps: list[Gap], niche_ids: list[str], limit: int = GAPS_LIMIT) -> list[Gap]:
+    """Take the gaps in turns, one niche after another, so one niche with many gaps cannot fill the list."""
+    by_niche: dict[str, list[Gap]] = {niche_id: [] for niche_id in niche_ids}
+    for gap in gaps:  # already ordered best first
+        if gap.niche_id in by_niche:
+            by_niche[gap.niche_id].append(gap)
+    out: list[Gap] = []
+    depth = 0
+    while len(out) < limit and any(len(items) > depth for items in by_niche.values()):
+        for niche_id in niche_ids:
+            items = by_niche[niche_id]
+            if depth < len(items) and len(out) < limit:
+                out.append(items[depth])
+        depth += 1
+    return out
+
+
 def niches_inputs(rt: Runtime, ctx: RunContext) -> dict[str, Any]:
     profile = ctx.need_profile()
-    return {"wish": ctx.wish, "interests": profile.interests, "skills": profile.skills}
+    return {"wish": ctx.wish, "interests": profile.interests, "skills": profile.skills, "explore": ctx.explore}
 
 
 async def niches_run(rt: Runtime, ctx: RunContext) -> dict[str, Any]:
@@ -170,18 +204,28 @@ async def niches_run(rt: Runtime, ctx: RunContext) -> dict[str, Any]:
     text = ctx.wish or ", ".join(profile.interests) or ", ".join(profile.skills) or DEFAULT_WISH
     body = {"text": text, "interests": profile.interests, "top_k": NICHES_TOP_K}
     niches = [Niche.model_validate(item) for item in await rt.call(ctx, "analyst", "POST", "/niches/match", body) or []]
+    variety: list[Niche] = []
+    if ctx.explore:
+        everything = [Niche.model_validate(item) for item in await rt.call(ctx, "analyst", "GET", "/niches") or []]
+        variety = variety_niches(everything, niches, ctx.run_id)
+    chosen = niches + variety
     gaps: list[Gap] = []
-    if niches:
-        params = {"niche_ids": ",".join(niche.id for niche in niches), "limit": GAPS_LIMIT}
-        gaps = [Gap.model_validate(item) for item in await rt.call(ctx, "analyst", "GET", "/gaps", params=params) or []]
+    if chosen:
+        ids = [niche.id for niche in chosen]
+        # At most a few gaps per niche (analyst config), so this many covers every chosen niche.
+        params = {"niche_ids": ",".join(ids), "limit": GAPS_LIMIT * 2}
+        found = [Gap.model_validate(item) for item in await rt.call(ctx, "analyst", "GET", "/gaps", params=params) or []]
+        gaps = spread_gaps(found, ids)
     return {
-        "niches": [niche.model_dump(mode="json") for niche in niches],
+        "niches": [niche.model_dump(mode="json") for niche in chosen],
+        "variety_niche_ids": [niche.id for niche in variety],
         "gaps": [gap.model_dump(mode="json") for gap in gaps],
     }
 
 
 def niches_apply(ctx: RunContext, out: dict[str, Any]) -> None:
     ctx.niches = [Niche.model_validate(item) for item in out.get("niches") or []]
+    ctx.variety_niche_ids = [str(item) for item in out.get("variety_niche_ids") or []]
     ctx.gaps = [Gap.model_validate(item) for item in out.get("gaps") or []]
 
 
@@ -202,6 +246,7 @@ async def ideate_run(rt: Runtime, ctx: RunContext) -> dict[str, Any]:
         return {"ideas": []}
     request = IdeateRequest(
         run_id=ctx.run_id, profile=ctx.need_profile(), niches=ctx.niches, gaps=ctx.gaps, wish=ctx.wish,
+        variety_niche_ids=ctx.variety_niche_ids,
         n=rt.budgets.debate.ideas_per_round, round=_round(ctx), previous=ctx.survivors,
         # Why earlier ideas were dropped, so the Ideator does not walk into the same objection again.
         dropped_reasons=[f"{entry['title']}: {entry['reason']}" for entry in ctx.dropped],

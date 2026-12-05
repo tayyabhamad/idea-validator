@@ -147,6 +147,14 @@ class World:
         self.ideate_requests: list[dict[str, Any]] = []
         self.debate_objections: dict[str, list[dict[str, Any]]] = {}
         self.niches = [{"id": "n1", "name": "Student budgeting", "size": 40, "similarity": 0.8}]
+        # Every niche the analyst knows: the matched one and others a run can add for variety.
+        self.all_niches = [
+            *self.niches,
+            {"id": "n2", "name": "Music practice", "size": 30},
+            {"id": "n3", "name": "Small shop stock", "size": 25},
+            {"id": "n4", "name": "Clinic queues", "size": 20},
+            {"id": "n5", "name": "Trail maps", "size": 15},
+        ]
         self.gaps = [{"id": "g1", "niche_id": "n1", "description": "no bill reminders", "evidence_ids": ["card_g#c0"]}]
 
     # ------------------------------------------------------------------ helpers for tests
@@ -222,6 +230,7 @@ class World:
         add("POST", settings.ideation_url, r"/gaps", lambda request, body: httpx.Response(200, json=body))
         add("POST", settings.ideation_url, r"/skeptic", self._skeptic)
         add("POST", settings.analyst_url, r"/niches/match", lambda request, body: httpx.Response(200, json=self.niches))
+        add("GET", settings.analyst_url, r"/niches", lambda request, body: httpx.Response(200, json=self.all_niches))
         add("GET", settings.analyst_url, r"/gaps", lambda request, body: httpx.Response(200, json=self.gaps))
 
     @staticmethod

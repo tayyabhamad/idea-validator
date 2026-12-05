@@ -146,11 +146,14 @@ async def test_discover_starts_a_run_with_the_optional_wish(
     with_wish = await api.post("/discover", headers=auth, json={"wish": "  something for hostel students "})
     assert with_wish.status_code == 200 and set(with_wish.json()) == {"run_id"}
     assert sent(create_run)["kind"] == "discover" and sent(create_run)["idea_id"] is None
-    assert sent(start)["kind"] == "discover" and sent(start)["payload"] == {"wish": "something for hostel students"}
+    assert sent(start)["kind"] == "discover" and sent(start)["payload"] == {"wish": "something for hostel students", "explore": True}
 
     assert (await api.post("/discover", headers=auth, json={})).status_code == 200
-    assert sent(start)["payload"] == {"wish": ""}
+    assert sent(start)["payload"] == {"wish": "", "explore": True}
+    assert (await api.post("/discover", headers=auth, json={"explore": False})).status_code == 200
+    assert sent(start)["payload"] == {"wish": "", "explore": False}
     assert (await api.post("/discover", headers=auth)).status_code == 200  # no body at all
+    assert sent(start)["payload"] == {"wish": "", "explore": True}
     assert (await api.post("/discover", headers=auth, json={"wish": "w" * 501})).status_code == 422
 
 

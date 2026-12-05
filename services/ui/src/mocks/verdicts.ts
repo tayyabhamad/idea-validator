@@ -209,7 +209,7 @@ export const borderlineGo: Verdict = {
   "reasons": [
     "All four gates passed.",
     "Weighted score 70.5 of 100 using the portfolio weights.",
-    "Score is at or above T_go 70 and no score is below the floor 1.5.",
+    "Score is at or above the GO line (70) and no score is below the floor (1.5).",
     "Borderline: 4 of 14 sensitivity runs change the verdict, for example competition weight +20% gives PIVOT at 69.42."
   ],
   "missing": []
@@ -370,7 +370,7 @@ export const stableGoV2: Verdict = {
   "reasons": [
     "All four gates passed.",
     "Weighted score 73.5 of 100 using the portfolio weights.",
-    "Score is at or above T_go 70 and no score is below the floor 1.5.",
+    "Score is at or above the GO line (70) and no score is below the floor (1.5).",
     "Stable: none of the 14 sensitivity runs changes the verdict."
   ],
   "missing": []
@@ -578,7 +578,7 @@ export const challenged: Verdict = {
   "reasons": [
     "All four gates passed.",
     "Weighted score 69 of 100 using the portfolio weights.",
-    "Score is between T_no 50 and T_go 70. Weakest dimension: competition.",
+    "Score is between the NO-GO line (50) and the GO line (70). Weakest dimension: competition.",
     "Borderline: 3 of 14 sensitivity runs change the verdict, for example competition weight -20% gives GO at 70.02."
   ],
   "missing": []

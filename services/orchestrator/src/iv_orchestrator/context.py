@@ -130,7 +130,9 @@ class RunContext:
     reused: list[str] = field(default_factory=list)
     # what the Discover states produce
     wish: str = ""
+    explore: bool = True
     niches: list[Niche] = field(default_factory=list)
+    variety_niche_ids: list[str] = field(default_factory=list)
     gaps: list[Gap] = field(default_factory=list)
     rounds_done: int = 0
     round_ideas: list[GeneratedIdea] = field(default_factory=list)

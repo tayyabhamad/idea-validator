@@ -391,6 +391,7 @@ class Runtime:
             ctx.version = max(1, int(version or 1))
         elif ctx.kind == "discover":
             ctx.wish = str(payload.get("wish") or "")
+            ctx.explore = bool(payload.get("explore", True))
         ctx.prepared = True
         self._apply_answers(ctx)
 

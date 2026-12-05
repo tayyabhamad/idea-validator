@@ -69,9 +69,13 @@ export function saveProfile(profile: StudentProfile): Promise<StudentProfile> {
 
 // ---------------------------------------------------------------- runs
 
-export function startDiscover(wish: string): Promise<DiscoverStarted> {
+/**
+ * Starts a Discover run. An empty wish is left out, so the agents use the profile alone.
+ * `explore` asks them to mix in a few niches from fields outside the profile's interests.
+ */
+export function startDiscover(wish: string, explore = true): Promise<DiscoverStarted> {
   const trimmed = wish.trim();
-  return request<DiscoverStarted>('POST', '/discover', { body: trimmed ? { wish: trimmed } : {} });
+  return request<DiscoverStarted>('POST', '/discover', { body: trimmed ? { wish: trimmed, explore } : { explore } });
 }
 
 export function startValidate(body: ValidateRequest): Promise<ValidateStarted> {

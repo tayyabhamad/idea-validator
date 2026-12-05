@@ -294,5 +294,18 @@ async def score(request: RubricScoreRequest, config: ScorerConfig, tracer: Trace
         return DimensionScore(
             dimension=request.dimension, score=output.score, confidence=output.confidence,
             evidence_ids=output.evidence_ids, features=request.features,
-            reason=" ".join(output.reason.split())[:MAX_REASON_CHARS], rubric_version=version, model=model,
+            reason=clip_reason(output.reason), rubric_version=version, model=model,
         )
+
+
+def clip_reason(text: str, limit: int = MAX_REASON_CHARS) -> str:
+    """The reason on one line, at most `limit` characters, cut after a whole sentence or word."""
+    flat = " ".join(text.split())
+    if len(flat) <= limit:
+        return flat
+    head = flat[:limit]
+    sentence_end = max(head.rfind(". "), head.rfind("! "), head.rfind("? "))
+    if sentence_end >= limit // 2:
+        return head[: sentence_end + 1]
+    word_end = head.rfind(" ")
+    return (head[:word_end] if word_end > 0 else head[: limit - 1]).rstrip(",;:") + "…"
