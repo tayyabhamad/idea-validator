@@ -68,6 +68,14 @@ instruction; every step, tool call and model call is traced under the run id; re
 rounds, time and spend are bounded; cache keys carry the profile, rubric, weights and engine
 versions; every request and response is a Pydantic model from one shared file.
 
+**Discover.** The orchestrator matches the profile to the three closest niches and, unless the
+user turns it off, adds three more picked by a hash of the run id, so two runs do not see the same
+fields. Gaps are taken from the chosen niches in turn (at most 20), and the Ideator prompt (v2)
+asks for ideas spread over niches and target users. Before an idea is validated, the Critic drops
+it if its content words (title, target user, first sentence of the pitch) overlap an earlier
+survivor's by more than half. The result card shows the reason that decided its verdict: the score
+against the GO and NO-GO lines, a failed gate, or low confidence.
+
 ## 3. Verdict design
 
 **Gates, checked first.** A failed gate decides the verdict whatever the score.
@@ -255,25 +263,26 @@ The live cluster's summary on 5 December at 07:18 (all runs of the day, test run
 
 ## 7. Platform
 
-**Pull requests.** Every change reached `main` through a pull request with an approving review.
+**Pull requests.** Every change reached `main` through a pull request; up to #29 each had an approving review.
 One workflow runs 40 checks: ruff and mypy; unit tests per module; the interface's lint, type
 check, tests and build; the retrieval gate; a Docker build of each of the 17 images with a
 vulnerability scan (Trivy, fails on CRITICAL); validation of the manifests; the end-to-end suite
 with every service wired together; and one aggregate check (`ci-ok`) for branch protection to
-require. Actions are pinned by commit SHA. GitHub enforces branch protection on a private repository only on a paid plan, so until the repository is public the rule (one approving review, `ci-ok` green) was kept by hand. Every pull request has an approving review. One (#19) was merged while its end-to-end check was still running; the check failed (the test harness did not yet know the scorer had moved to the local model), and #20 fixed it within the hour. Since then every merge goes through `scripts/merge_pr.sh`, which refuses a pull request without an approving review or with a check that is not green.
+require. Actions are pinned by commit SHA. GitHub enforces branch protection on a private repository only on a paid plan, so until the repository is public the rule (one approving review, `ci-ok` green) was kept by hand. Every pull request has an approving review. One (#19) was merged while its end-to-end check was still running; the check failed (the test harness did not yet know the scorer had moved to the local model), and #20 fixed it within the hour. Since then every merge goes through `scripts/merge_pr.sh`, which refuses a pull request without an approving review or with a check that is not green. On the afternoon of 5 December GitHub stopped starting Actions jobs for the account (a billing limit) and refused new reviews, so the last two pull requests (#30, #31) were merged by the repository owner without a review or a GitHub check; the same checks were run on the laptop first (ruff, mypy, the unit tests of every changed module, the end-to-end suite, the manifest validation) and their result is posted on each pull request.
 
 **Delivery.** Jenkins runs in a container beside the cluster, configured from code (image,
 pinned plugins, configuration as code). The pipeline polls the repository and runs: checkout,
 build images, push to the registry, deploy with kustomize, wait for the rollouts, smoke test, and
 at night the evaluation job compared with the stored baseline. Every image is tagged with the
 commit SHA. A failing stage stops the pipeline, and when the deploy had started, the Deployments
-it changed are rolled back. On 5 December the pipeline ran nine times, each build after a merge
-to `main`: a normal build takes 37 to 66 s from checkout to a green smoke test (building the 17
-images 10 to 32 s with the layer cache, waiting for the rollouts 9 to 32 s). Build 5 was started
+it changed are rolled back. On 5 December the pipeline ran thirteen times, twelve after a merge
+to `main` and one on the nightly timer: a build takes 37 to 196 s from checkout to a green smoke
+test (building the 17 images 10 to 128 s with the layer cache, depending on how many changed;
+waiting for the rollouts 9 to 54 s). Build 5 was started
 with `FORCE_FAIL`: it deployed the merge of PR #23, passed the nine smoke checks, then failed on
 purpose; the post-failure step put each of the 15 Deployments back on the revision it had before
-the deploy, in 19 s, and the evaluation stage was skipped (Figure 12). Build 6 deployed the same
-commit again; build 8 deployed the measured requests and limits in 56 s and build 9 a fix to the trace page; all 18 pods came up both times.
+the deploy, in 19 s, and the evaluation stage was skipped (Figure 14). Build 6 deployed the same
+commit again; build 8 deployed the measured requests and limits in 56 s and build 9 a fix to the trace page; all 18 pods came up both times. Build 10, the first nightly one, passed the smoke test and then failed in the evaluation stage, because no idea had been labelled yet (section 3); the rollback found no Deployment changed. Since PR #31 the stage reports itself skipped, and passes, until `eval/labelled/ideas.jsonl` holds a labelled idea. Builds 11 to 13 deployed PRs #22 and #28, #29 and #30 in 115 to 196 s.
 
 **Kubernetes design.** One namespace with 15 Deployments, 3 StatefulSets (Postgres, Qdrant,
 Redis) with their volumes, 4 CronJobs (three scouts and ingestion), 2 Jobs (evaluation, model
@@ -312,7 +321,7 @@ so the old pod serves until the new one is ready; model-server is replaced (Recr
 of the model never share the memory, and the scorer uses the hosted model meanwhile. `scripts/rollout_demo.sh` shows it on the verdict
 service: it switches the image to a second tag, waits for the rollout, shows the two ReplicaSets
 and the new revision, then runs `kubectl rollout undo` and checks that the image tagged with the
-deployed commit SHA is back (Figure 13). Jenkins' automatic rollback uses the same mechanism, to
+deployed commit SHA is back (Figure 15). Jenkins' automatic rollback uses the same mechanism, to
 an exact revision per Deployment.
 
 ## 8. Known limits and next steps
@@ -352,7 +361,8 @@ autoscaler from data, and alerts on the drift flags.
 ## Screenshots
 
 All taken on 5 December 2026 from the deployed system on the k3d cluster (real agents, models and
-knowledge base), with a throwaway test account.
+knowledge base), with throwaway test accounts. Figures 2 to 8 were taken before PR #29 changed the
+look of the pages; Figures 9 to 12 after PR #30.
 
 <div class="shot"><img src="screenshots/ui-questions.png" alt="Questions before scoring"><p>Figure 2. Validate asks about what the idea leaves open (who it is for, the scope) before it spends money on scoring.</p></div>
 
@@ -368,20 +378,24 @@ knowledge base), with a throwaway test account.
 
 <div class="shot"><img src="screenshots/ui-history.png" alt="History"><p>Figure 8. History: every idea with its versions and verdicts.</p></div>
 
-<div class="shot"><img src="screenshots/ui-discover-live.png" alt="Discover in progress"><p>Figure 9. Discover in progress: ideas from the gaps, the Skeptic's debate, then validation of the survivors.</p></div>
+<div class="shot"><img src="screenshots/ui-discover-live.png" alt="Discover in progress"><p>Figure 9. Discover in progress, one minute in: niches matched, ideas drafted from the gaps, the Skeptic and the Critic done, the survivors being validated.</p></div>
 
-<div class="shot"><img src="screenshots/ui-discover-results.png" alt="Discover results"><p>Figure 10. Discover results: the surviving ideas ranked, each with its verdict and the reason for it.</p></div>
+<div class="shot"><img src="screenshots/ui-discover-results.png" alt="Discover results"><p>Figure 10. Discover results (after PR #30), about 4.5 minutes after the click: four survivors from four fields (shops, teachers, developers, fitness), each with the reason that decided its verdict. The Critic dropped one idea; three of the six niches were variety niches.</p></div>
 
-<div class="shot tall"><img src="screenshots/agentops-dashboard.png" alt="AgenticOps dashboard"><p>Figure 11. The AgenticOps dashboard: runs, cost per verdict, latency per agent, cache hits, scorer fallbacks, approvals, blocked injections and the drift report.</p></div>
+<div class="shot tall"><img src="screenshots/ui-profile.png" alt="Profile form"><p>Figure 11. The profile form (PR #29): steppers with common values and the total hours the feasibility gate uses, skills and fields picked with one click, goal and compute as cards.</p></div>
 
-<div class="shot"><img src="screenshots/jenkins-failure-rollback.png" alt="Jenkins failing build and rollback"><p>Figure 12. Jenkins build 5 with FORCE_FAIL: the smoke test passes, the build fails on purpose and every Deployment it changed is rolled back.</p></div>
+<div class="shot tall"><img src="screenshots/ui-discover-verdict.png" alt="Verdict card of a Discover idea"><p>Figure 12. The verdict card of the first idea in Figure 10: the idea, the verdict and why, the four gates, the sensitivity result, six scores with their confidence, weight and evidence, and what would make it a GO.</p></div>
 
-<div class="shot"><img src="screenshots/rollout-rollback.png" alt="Rolling update and rollback"><p>Figure 13. A rolling update of the verdict service to a second tag and `kubectl rollout undo` back to the commit-tagged image.</p></div>
+<div class="shot tall"><img src="screenshots/agentops-dashboard.png" alt="AgenticOps dashboard"><p>Figure 13. The AgenticOps dashboard: runs, cost per verdict, latency per agent, cache hits, scorer fallbacks, approvals, blocked injections and the drift report.</p></div>
 
-<div class="shot"><img src="screenshots/cluster-objects.png" alt="Kubernetes objects"><p>Figure 14. The namespace: 15 Deployments, 3 StatefulSets, the gateway's autoscaler, 4 CronJobs, 5 NetworkPolicies and the Ingress.</p></div>
+<div class="shot"><img src="screenshots/jenkins-failure-rollback.png" alt="Jenkins failing build and rollback"><p>Figure 14. Jenkins build 5 with FORCE_FAIL: the smoke test passes, the build fails on purpose and every Deployment it changed is rolled back.</p></div>
 
-<div class="shot"><img src="screenshots/networkpolicy-test.png" alt="NetworkPolicy test"><p>Figure 15. `scripts/netpol_test.sh`: the gateway cannot reach the internet, the tool layer can, and traffic inside the namespace works.</p></div>
+<div class="shot"><img src="screenshots/rollout-rollback.png" alt="Rolling update and rollback"><p>Figure 15. A rolling update of the verdict service to a second tag and `kubectl rollout undo` back to the commit-tagged image.</p></div>
 
-<div class="shot"><img src="screenshots/actions-green.png" alt="GitHub Actions checks"><p>Figure 16. The checks of a pull request on GitHub Actions, all green.</p></div>
+<div class="shot"><img src="screenshots/cluster-objects.png" alt="Kubernetes objects"><p>Figure 16. The namespace: 15 Deployments, 3 StatefulSets, the gateway's autoscaler, 4 CronJobs, 5 NetworkPolicies and the Ingress.</p></div>
 
-<div class="shot"><img src="screenshots/actions-failing.png" alt="A failing check"><p>Figure 17. A failing run (PR #13, first push): the end-to-end suite failed, so `ci-ok` failed too; the fix was pushed to the same pull request before its merge.</p></div>
+<div class="shot"><img src="screenshots/networkpolicy-test.png" alt="NetworkPolicy test"><p>Figure 17. `scripts/netpol_test.sh`: the gateway cannot reach the internet, the tool layer can, and traffic inside the namespace works.</p></div>
+
+<div class="shot"><img src="screenshots/actions-green.png" alt="GitHub Actions checks"><p>Figure 18. The checks of a pull request on GitHub Actions, all green.</p></div>
+
+<div class="shot"><img src="screenshots/actions-failing.png" alt="A failing check"><p>Figure 19. A failing run (PR #13, first push): the end-to-end suite failed, so `ci-ok` failed too; the fix was pushed to the same pull request before its merge.</p></div>
