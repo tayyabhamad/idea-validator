@@ -21,8 +21,8 @@
 # The first time there is no baseline yet. Store one, look at the numbers, and commit the file:
 #   bash scripts/check_eval.sh --apply <tag> --update-baseline
 #
-# Exit code: 0 not worse than the baseline; 1 the Job failed, printed no result, there is no
-# baseline, or the result is worse.
+# Exit code: 0 not worse than the baseline, or skipped because eval/labelled/ideas.jsonl has no
+# labelled idea yet; 1 the Job failed, printed no result, there is no baseline, or the result is worse.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -49,6 +49,15 @@ BASELINE="${EVAL_BASELINE:-$REPO_ROOT/eval/results/baseline.json}"
 OUT="${EVAL_OUT:-evaluation-result.json}"
 TIMEOUT="${EVAL_TIMEOUT:-2700}"
 [[ "$TIMEOUT" =~ ^[1-9][0-9]*$ ]] || die "EVAL_TIMEOUT must be a number of seconds"
+
+# Until the team has labelled ideas (eval/labelled/README.md) there is nothing to evaluate against:
+# say so and pass, instead of failing every nightly build on a missing file.
+LABELLED="$REPO_ROOT/eval/labelled/ideas.jsonl"
+if [ "$UPDATE" -eq 0 ] && ! grep -Eq '"human_verdict": *"[A-Za-z]' "$LABELLED" 2>/dev/null; then
+  log "evaluation skipped: no labelled idea in eval/labelled/ideas.jsonl yet (see eval/labelled/README.md)"
+  printf '{"skipped": true, "reason": "no labelled idea in eval/labelled/ideas.jsonl yet"}\n' > "$OUT"
+  exit 0
+fi
 
 WORK="$(mktemp -d)"
 LOG_FILE="$WORK/evaluation-job.log"

@@ -47,6 +47,8 @@ The last line on stdout is `EVAL_RESULT {"metrics": {...}, "passed": true|false}
 `k8s/jobs/evaluation/job.yaml` runs the image with `--exit-zero --out /tmp/eval-results`;
 `scripts/check_eval.sh` reads the `EVAL_RESULT` line and `scripts/compare_baseline.py` compares it
 with `eval/results/baseline.json`, using the same rules and the `tolerances` of `config.yaml`.
+While `eval/labelled/ideas.jsonl` holds no labelled idea, `check_eval.sh` starts no Job: it
+writes `{"skipped": true}` and passes, so the nightly build does not fail before labelling.
 The image holds no secret: it only talks to the gateway (`GATEWAY_URL`).
 
 ```
