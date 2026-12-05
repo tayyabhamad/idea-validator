@@ -35,3 +35,5 @@ scorer:
   model: scorer-lora@v1
   backend: local         # the fine-tuned model on model-server; "hosted" sends every score to fallback_tier
   fallback_tier: agent
+  local_slots: 2         # calls on model-server at once (it runs on CPU; parallel answers share the cores)
+  local_queue_s: 10      # longer wait for a slot: ask fallback_tier at once (a Discover run sends ~24 scores)
