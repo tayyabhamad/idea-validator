@@ -102,6 +102,7 @@ class RunContext:
     salt: str = ""  # changes every input hash, which forces every step to run again
     skip_questions: bool = False
     use_cache: bool = True
+    effort_cap: float | None = None  # what-if: the user cut the scope to fit this many hours of work
     focus_dimension: str | None = None
     challenged_claim: str = ""
     # waits

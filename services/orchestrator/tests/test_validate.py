@@ -401,6 +401,26 @@ async def test_what_if_on_hours_reruns_only_the_step_whose_input_changed(world: 
     assert status.result["verdict"]["gates"]["feasibility"] == "pass"
 
 
+async def test_what_if_cutting_scope_decides_on_the_hours_the_option_names(world: World) -> None:
+    world.facts["effort_hours"] = 139.0  # 19 h more than the 120 hours the profile has
+    first = await world.validate(run_id="run_1")
+    assert first.result["verdict"]["verdict"] == "NO-GO"
+    options = first.result["verdict"]["what_would_make_go"]
+    index = next(i for i, option in enumerate(options) if option["change"].startswith("Cut scope"))
+    assert "to what fits in 120 h" in options[index]["change"]
+
+    status = await world.run("whatif", {"idea_id": "idea_1", "option_index": index}, run_id="run_2")
+
+    assert status.status == "done" and status.result["version"] == 2
+    assert world.llm_requests[-1]["schema_name"] == "RewriteOut"  # the idea itself is narrowed
+    # The estimate of the narrowed idea is still 139 h (the fake scorer always says so): component
+    # estimates move in steps of tens of hours. The user chose a scope that fits, so the verdict is
+    # decided on the 120 h the option named, as the option's own prediction assumed.
+    assert world.sent("POST", "/verdict$")[-1]["facts"]["effort_hours"] == 120.0
+    assert status.result["verdict"]["gates"]["feasibility"] == "pass"
+    assert world.profile["hours_per_week"] == 10  # the stored profile is untouched
+
+
 async def test_what_if_on_a_score_rewrites_the_idea_and_validates_the_new_version(world: World) -> None:
     world.scores["competition"] = 1.0
     first = await world.validate(run_id="run_1")
