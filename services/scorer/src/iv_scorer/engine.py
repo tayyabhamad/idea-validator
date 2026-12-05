@@ -237,7 +237,7 @@ async def _ask_hosted(
         output, response = await llm_json(
             agent=AGENT, system=messages[0]["content"], user=messages[1]["content"], schema=schema,
             run_id=request.run_id, tier=config.fallback_tier, parent_step=parent_step,
-            max_tokens=config.max_tokens, temperature=config.temperature,
+            max_tokens=config.hosted_max_tokens, temperature=config.temperature,
         )
     except ServiceError as exc:
         refused = budget_refusal(exc)
