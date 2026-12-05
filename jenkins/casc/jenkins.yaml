@@ -41,7 +41,7 @@ credentials:
 
 unclassified:
   location:
-    url: "http://localhost:8080/"
+    url: "http://localhost:${JENKINS_PORT:-8080}/"
 
 # The pipeline job. Its stages, triggers and parameters are in the Jenkinsfile of the repository.
 jobs:

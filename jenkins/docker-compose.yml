@@ -21,12 +21,13 @@ services:
     networks:
       - k3d
     ports:
-      - "127.0.0.1:8080:8080"                 # the web UI, on this machine only
+      - "127.0.0.1:${JENKINS_PORT:-8080}:8080"  # the web UI, on this machine only (JENKINS_PORT when 8080 is taken)
     group_add:
       - "${DOCKER_GID:?start Jenkins with: bash jenkins/start.sh}"   # the group that owns the Docker socket
     environment:
       REPO_URL: "${REPO_URL:?start Jenkins with: bash jenkins/start.sh}"
       GIT_PRIVATE: "${GIT_PRIVATE:-false}"
+      JENKINS_PORT: "${JENKINS_PORT:-8080}"   # only for the address Jenkins shows in its links
       JENKINS_JAVA_OPTS: "-Xmx768m"
     volumes:
       - jenkins_home:/var/jenkins_home

@@ -33,5 +33,5 @@ prices:
 # The fine-tuned scorer (M10). Cost is zero in dollars; latency is what it costs.
 scorer:
   model: scorer-lora@v1
-  backend: hosted        # "local" once the fine-tuned model is deployed, "hosted" until then
+  backend: local         # the fine-tuned model on model-server; "hosted" sends every score to fallback_tier
   fallback_tier: agent
