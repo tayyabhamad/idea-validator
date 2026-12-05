@@ -19,6 +19,15 @@ DIMENSIONS: tuple[str, ...] = (
     "risk",
     "learning",
 )
+# How text meant for people names the dimensions. The keys stay in every data field.
+DIMENSION_NAMES: dict[str, str] = {
+    "demand_pain": "demand and pain",
+    "competition": "competition",
+    "differentiation": "differentiation",
+    "feasibility": "feasibility",
+    "risk": "risk",
+    "learning": "learning and portfolio value",
+}
 # The floor applies to the first five dimensions only (Description 5.3).
 FLOOR_DIMENSIONS: tuple[str, ...] = DIMENSIONS[:5]
 

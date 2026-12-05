@@ -5,7 +5,15 @@ from __future__ import annotations
 
 from typing import Any
 
-from iv_orchestrator.discover import idea_text, is_defeating, rank_ideas, spread_gaps, unique_refs, variety_niches
+from iv_orchestrator.discover import (
+    idea_text,
+    is_defeating,
+    rank_ideas,
+    same_idea,
+    spread_gaps,
+    unique_refs,
+    variety_niches,
+)
 
 from ivcommon.schemas import Gap, GeneratedIdea, Niche
 
@@ -14,8 +22,8 @@ World = Any  # the `world` fixture from conftest.py
 
 def generated(ref: str, title: str) -> dict[str, Any]:
     return {
-        "ref": ref, "title": title, "pitch": f"{title}: a tool for students that tracks one thing well.",
-        "target_user": "students", "core_features": ["tracking", "reminders"], "niche_id": "n1",
+        "ref": ref, "title": title, "pitch": f"{title} for its users.",
+        "target_user": f"{title.lower()} users", "core_features": ["tracking", "reminders"], "niche_id": "n1",
         "gap_evidence_ids": ["card_g#c0"], "est_hours": 60,
     }
 
@@ -104,7 +112,7 @@ async def test_survivors_are_stored_as_generated_ideas_and_validated(world: Worl
 
     created = world.sent("POST", "/ideas$")
     assert len(created) == 4 and {idea["source"] for idea in created} == {"generated"}
-    assert all(idea["user_id"] == "u_1" and "Target user: students." in idea["text"] for idea in created)
+    assert all(idea["user_id"] == "u_1" and f"Target user: {idea['title'].lower()} users." in idea["text"] for idea in created)
     assert len(world.verdicts) == 4 and sum(world.scorer_calls.values()) == 16
     assert world.count("POST", "/guard/input") == 1  # the wish; survivors skip INTAKE (Validate steps 2 to 6)
     first = status.result["ideas"][0]
@@ -293,3 +301,61 @@ async def test_discover_can_stay_with_the_matched_niches(world: World) -> None:
     request = world.ideate_requests[0]
     assert request["variety_niche_ids"] == [] and [n["id"] for n in request["niches"]] == ["n1"]
     assert world.count("GET", r"/niches$") == 0
+
+
+# --------------------------------------------------------------------------- repeats and card reasons
+
+COACH_A = GeneratedIdea(
+    ref="i2", title="Coach Progress Report Generator", target_user="personal trainers",
+    pitch="A tool for personal trainers that takes workout log exports and produces weekly client progress summaries "
+          "and drafted check-in messages. Fitness apps focus on the athlete.",
+)
+COACH_B = GeneratedIdea(
+    ref="r2i1", title="Fitness Log Summariser for Coaches", target_user="personal trainers",
+    pitch="A tool where personal trainers paste workout logs or upload exports and get weekly progress summaries and "
+          "client messages drafted automatically. Coaches rebuild reports by hand.",
+)
+SHOP = GeneratedIdea(
+    ref="i4", title="Support Ticket Triage Assistant for Small Shops", target_user="owners of small online shops",
+    pitch="A helpdesk inbox that drafts replies, tags urgency and routes tickets for owners of small online businesses.",
+)
+
+
+def test_the_same_idea_in_other_words_is_recognised() -> None:
+    assert same_idea(COACH_A, COACH_B)  # the two from a live run on 5 December
+    assert not same_idea(COACH_A, SHOP)
+    pdf = GeneratedIdea(ref="i1", title="Private PDF Question Answering for Students", target_user="students and teachers",
+                        pitch="A study tool where students upload lecture PDFs and get answers with page-level citations.")
+    assert not same_idea(pdf, SHOP) and not same_idea(pdf, COACH_A)
+
+
+async def test_a_repeat_from_a_later_round_is_dropped_before_validation(world: World) -> None:
+    first = COACH_A.model_dump() | {"niche_id": "n1", "gap_evidence_ids": ["card_g#c0"], "est_hours": 60}
+    repeat = COACH_B.model_dump() | {"ref": "j1", "niche_id": "n1", "gap_evidence_ids": ["card_g#c0"], "est_hours": 60}
+    world.ideate_rounds = [[first], [repeat, generated("j2", "Lab booking")]]
+
+    status = await world.run("discover", {"wish": "fitness"})
+
+    assert status.status == "done"
+    dropped = {entry["title"]: entry for entry in status.result["dropped"]}
+    assert dropped["Fitness Log Summariser for Coaches"]["reason"] == 'repeats "Coach Progress Report Generator"'
+    titles = [idea["title"] for idea in status.result["ideas"]]
+    assert "Fitness Log Summariser for Coaches" not in titles and "Coach Progress Report Generator" in titles
+    assert world.count("POST", r"/ideas$") == len(titles)  # the repeat was never stored or validated
+
+
+def test_the_card_reason_is_the_one_that_decided_the_verdict() -> None:
+    passed = ["All four gates passed.", "Weighted score 72.5 of 100 using the course project weights."]
+    go = card("GO", 72.5, weakest_dimension="learning",
+              reasons=[*passed, "Score is at or above the GO line (70) and no score is below the floor (1.5)."])
+    pivot = card("PIVOT", 66.5, weakest_dimension="competition",
+                 reasons=[*passed, "Score is between the NO-GO line (50) and the GO line (70). Weakest dimension: competition."])
+    gate = card("NO-GO", None, reasons=["Feasibility gate failed: about 400 hours of work against 360 available."])
+    ranked, _ = rank_ideas([
+        {"ref": r, "idea_id": r, "title": r, "verdict": v} for r, v in (("go", go), ("pivot", pivot), ("gate", gate))
+    ])
+    reasons = {idea["title"]: idea["reason"] for idea in ranked}
+    assert reasons["go"] == ("72.5 of 100. Score is at or above the GO line (70) and no score is below the floor (1.5). "
+                             "Weakest: learning and portfolio value.")
+    assert reasons["pivot"].startswith("66.5 of 100. Score is between the NO-GO line (50)")
+    assert reasons["gate"].startswith("Feasibility gate failed: about 400 hours")
