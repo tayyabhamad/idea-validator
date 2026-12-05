@@ -92,5 +92,5 @@ It stops with a message when a sheet is not ready, and `-From <step>` starts aga
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). `main` is protected: pull requests, one approving review, green checks.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Changes reach `main` only through pull requests with one approving review and green checks. GitHub enforces this as branch protection only on a public repository (or a paid plan), so while the repository is private the rule is kept by hand and merges go through a script that refuses a pull request with a check that is not green.
 Every use of an AI tool is recorded in [docs/ai-usage-log.md](docs/ai-usage-log.md).

@@ -19,10 +19,10 @@ Kubernetes cluster.
 |---|---|
 | Knowledge base | 12,907 idea cards from 3 sources (Hacker News 6,714, GitHub 4,719, YC 1,474), 8,138 of them products |
 | Retrieval | Recall@10 0.95, MRR@10 0.91 on 22 hand-written queries |
-| Scoring model | Qwen2.5-1.5B-Instruct with a LoRA adapter, [[FT_ROWS]] examples, served on CPU as a [[GGUF_MB]] MB GGUF file |
-| One Validate run | [[VALIDATE_SECONDS]] s, $[[VALIDATE_COST]], [[VALIDATE_TRACE]] trace records |
-| One Discover run | [[DISCOVER_SECONDS]] s, $[[DISCOVER_COST]], [[DISCOVER_TRACE]] trace records |
-| Tests | 1,050 Python tests, [[UI_TESTS]] interface tests, 9 end-to-end scenarios; 40 checks on every pull request |
+| Scoring model | Qwen2.5-1.5B-Instruct with a LoRA adapter, 360 examples, served on CPU as a 940 MB GGUF file |
+| One Validate run | 76 s, $0.002, 150 trace records (live cluster, local scoring model) |
+| One Discover run | 234 s, $0.024, 646 trace records (4 ideas scored; 18 of 24 scorings went to the hosted model while the local one was busy) |
+| Tests | Over 1,000 Python tests, 90 interface tests, 9 end-to-end scenarios; 40 checks on every pull request |
 | Images | 17 (15 services, 2 jobs), tagged with the commit SHA |
 
 **What we changed from the architecture in the brief, and why.**
@@ -107,14 +107,30 @@ model sees the anchors and the evidence and must return a score, a confidence, e
 one sentence. An answer that is not valid JSON, cites an id it was not given or leaves the range
 is retried once and then replaced by the fallback; a scorer with nothing to cite abstains.
 
-**Tuning.** [[TUNING_TEXT]]
+**Tuning.** *Pending the hand labels.* The thresholds and presets are still the brief's defaults
+(T_go 70, T_no 50, `config/verdict.yaml`). Two team members label 40 ideas, each alone, then
+settle their differences together; `scripts/after_labels.ps1` runs those ideas through the system
+once, and `python -m iv_evaluation.tune` recomputes every verdict over a grid of thresholds and
+presets from that one file, with no service called, and prints the confusion tables.
 
-[[CONFUSION_TABLES]]
+<!-- tuning result and confusion tables (python -m iv_evaluation.tune) go here -->
+
 
 **Worked example.** The example of the brief (Portfolio weights, scores 3.5, 2.0, 3.0, 4.0, 3.5,
 4.5) is three unit tests of the engine: 352.5 / 5 = **70.5**, GO; with the Feasibility weight
 moved from 25 to 20 the score is **69.87**, so the card says GO, BORDERLINE; raising Competition
-to 3.0 gives **73.5** (73.07 under the same weight change), a stable GO. [[REAL_EXAMPLE]]
+to 3.0 gives **73.5** (73.07 under the same weight change), a stable GO.
+
+**A real run.** On the cluster, "Office hours queue for course staff" with a course-project
+profile (120 h available) passed the evidence gate and failed feasibility: the components picked
+for it add up to about 151 h, so the card is NO-GO with no score, and it says so in hours (Figure 4).
+The engine offered two changes, cut 31 h of scope or raise the time to 13 h a week, each predicted
+to give PIVOT at 61.5 (60.5 once a challenge had lowered Demand from 4 to 3.5, Figure 6).
+Applying the scope cut gave version 2: PIVOT, stable, at 54 (Figure 5). It is
+lower than predicted because the narrowed idea is scored again, and with less of the original
+pain in it Demand fell from 3.5 to 2 and Differentiation from 3 to 1.5. An earlier run found a bug
+here: the narrowed text was estimated at the same hours (estimates move in whole components), so
+version 2 stayed NO-GO; since PR #23 a scope cut is decided on the hours the option names.
 
 ## 4. Knowledge base
 
@@ -165,21 +181,24 @@ lowers it by more than 0.05 (one query out of twenty).
 
 ## 5. Fine-tuning
 
-**Data.** [[FT_DATA_TEXT]]
+**Data.** 240 candidate ideas were formed from the knowledge base (niches and gaps, YC cards left out), each with a student profile and up to six evidence chunks. The hosted model (`deepseek-v4.1-flash`, tier bulk) drafted a label for each idea and dimension: a whole score from 0 to 5, the evidence ids it relied on and a one-line reason. Of 1,440 drafts, 95 were rejected by the checks (48 not valid JSON, 47 cited no evidence id). From the 1,345 accepted drafts, 360 rows of 199 ideas were kept, 60 per dimension, spread over the score levels as evenly as the drafts allowed. Six levels never appeared (demand 4 and 5, competition 0, differentiation 4 and 5, learning 5), so the model has never seen an example of them. The split is by idea, so no idea is in two sets: 260 rows to train, 26 to validate and 74 (20 ideas) reserved as the test set, to be checked by a person before they count. Drafting cost $0.18.
 
 **Settings.** Base model `Qwen/Qwen2.5-1.5B-Instruct` (1.54 B parameters, Apache-2.0). LoRA on all
 linear layers, r = 16, alpha = 32, dropout 0.05; bf16, no quantisation during training; learning
-rate 2e-4 with a cosine schedule, batch 4 with 4 accumulation steps, [[FT_EPOCHS]] epochs, best
-epoch by validation loss; loss on the assistant's answer only; maximum length 2,048 tokens so the
+rate 2e-4 with a cosine schedule, batch 4 with 4 accumulation steps, 3 epochs, best
+epoch by validation loss (validation loss 1.18, 1.04, 1.02 after epochs 1 to 3, so the last one); loss on the assistant's answer only; maximum length 2,048 tokens so the
 JSON answer at the end of an example is never cut off. Trained on the laptop's RTX 5060 (8 GB) in
-[[FT_MINUTES]] minutes. The adapter is merged, converted to GGUF and quantised to Q4_K_M
-([[GGUF_MB]] MB) with llama.cpp; the model server answers with a JSON schema enforced, on CPU.
+49 minutes. The adapter is merged, converted to GGUF and quantised to Q4_K_M
+(940 MB) with llama.cpp; the model server answers with a JSON schema enforced, on CPU.
 
-**Comparison.** [[FT_COMPARISON_TEXT]]
+**Comparison.** *Pending the checked test rows.* The comparison scores the 74 reserved test rows
+with the base model, the fine-tuned model and the hosted model and reports mean absolute error,
+agreement within one point, valid JSON, real evidence ids, latency and cost per score
+(`jobs/finetune/run_all.ps1 -Evaluate`). It counts only rows a person has checked, at least 60, so
+it runs after that check; the evaluation code refuses to call unchecked numbers results.
 
-[[FT_COMPARISON_TABLE]]
+<!-- comparison table and the failure case (jobs/finetune/results/comparison.md) go here -->
 
-**One case where it did not help.** [[FT_FAILURE_CASE]]
 
 ## 6. AgenticOps results
 
@@ -188,7 +207,27 @@ agent, tool, input and output digests, tokens, cost, latency, error). The Agenti
 them as JSON lines per run with an index in Postgres and serves the run list, a per-run trace
 view, the summary numbers, a registry and the dashboard.
 
-[[AGENTOPS_TABLE]]
+The live cluster's summary on 5 December at 07:18 (all runs of the day, test runs included):
+
+| Figure | Value |
+|---|---|
+| Runs | 31: 8 Validate, 5 Discover, 2 Challenge, 2 What-if, 14 jobs (ingestion, KB, analyst); one Discover run, cut off by a deploy at 06:35, is still listed as running (section 8) |
+| Verdicts | 28: 6 PIVOT, 9 NO-GO, 13 INSUFFICIENT EVIDENCE |
+| Cost | $0.141 in all; **$0.0043 per verdict** (NO-GO $0.0033, PIVOT $0.0047, INSUFFICIENT EVIDENCE $0.0049) |
+| Verdict run time | 88.5 s on average, 256 s at the 95th percentile (the long ones are Discover runs, which score four ideas) |
+| Cache hit rate | 10.0 % of 1,443 lookups (model calls 11.4 %, page fetches 7.3 %, KB searches 10.0 %) |
+| Scorer fallbacks | 81 of 159 scorings (51 %) used the hosted model, almost all because both local slots were busy |
+| Blocked injections | 62, all by the tool layer's sanitiser in fetched pages (47 invisible characters, 6 base64 blobs, 5 role markers, 4 assistant directives) |
+| Errors | 172 of 5,011 steps; 81 are the scorer fallbacks above and 46 GitHub rate-limit answers, which the scout records and skips |
+
+| Agent | Steps | Average | 95th percentile |
+|---|---:|---:|---:|
+| Scorer (one dimension) | 456 | 13.2 s | 42.6 s |
+| Validators (four, per dimension) | 785 | 9.9–22.7 s | 42.8–56.7 s |
+| Knowledge base search | 492 | 8.8 s | 27.9 s |
+| Skeptic | 182 | 4.3 s | 12.4 s |
+| Critic | 257 | 1.4 s | 3.0 s |
+| Scouts (GitHub, Hacker News, YC) | 395 | 0.2–1.1 s | 0.8–4.0 s |
 
 - **Budgets.** Each run kind has caps for tokens, pages, steps and dollars (`config/budgets.yaml`).
   Steps and pages are reserved before a call; cost and tokens are booked when it returns. When a
@@ -202,9 +241,17 @@ view, the summary numbers, a registry and the dashboard.
   source (not an error for the scout, and a scorer with no evidence abstains); a poisoned page
   (the instruction is stripped, flagged and counted, and what remains stays inside the data
   block of the prompt).
-- **Guardrails.** The input rail cleans every idea, answer and niche before a model sees it: invisible and control characters are removed, text is normalised, and instruction-style phrases (override, role change, prompt extraction, concealment, verdict manipulation) are replaced and flagged; empty, too long or nonsense input is refused with a reason. On the test fixtures it flags all 8 attacks, including ones split by zero-width characters or written in full-width letters, and none of 7 harmless texts that mention instructions, scores or rules (one of them in Urdu). The Critic then checks that every claim's evidence id exists in the run and that the quoted text supports it. [[GUARDRAIL_LIVE]]
-- **Drift.** [[DRIFT_TEXT]]
-- **Evaluation.** [[EVAL_TEXT]]
+- **Guardrails.** The input rail cleans every idea, answer and niche before a model sees it: invisible and control characters are removed, text is normalised, and instruction-style phrases (override, role change, prompt extraction, concealment, verdict manipulation) are replaced and flagged; empty, too long or nonsense input is refused with a reason. On the test fixtures it flags all 8 attacks, including ones split by zero-width characters or written in full-width letters, and none of 7 harmless texts that mention instructions, scores or rules (one of them in Urdu). The Critic then checks that every claim's evidence id exists in the run and that the quoted text supports it. On the live cluster the tool layer's sanitiser removed and counted 62 instruction-style phrases in fetched pages during the day; none came from what users typed.
+- **Drift.** The drift job compares each report with the previous one and flags a figure that moves
+  more than its limit. On 5 December it flagged five shifts, all from the knowledge base filling up:
+  the first report was taken when it held about 2,600 cards, most from the YC list, so GitHub's share
+  rose from 19 % to 37 %, Hacker News's from 23 % to 52 % and YC's fell from 57 % to 11 %; the
+  niches went from 20 to 40 and niche coverage of product cards from 63 % to 94 %. A backfill is
+  expected to do this, which is why drift is reported and not acted on by itself. The verdict mix
+  (10 recent verdicts: 50 % INSUFFICIENT EVIDENCE, 40 % PIVOT, 10 % NO-GO) has no earlier report yet.
+- **Evaluation.** *Pending the hand labels.* The evaluation job sends every labelled idea through
+  the gateway and stores verdict agreement, cost and run time per idea in `eval/results/`; the
+  first run becomes the baseline that later runs are compared with.
 
 ## 7. Platform
 
@@ -213,14 +260,20 @@ One workflow runs 40 checks: ruff and mypy; unit tests per module; the interface
 check, tests and build; the retrieval gate; a Docker build of each of the 17 images with a
 vulnerability scan (Trivy, fails on CRITICAL); validation of the manifests; the end-to-end suite
 with every service wired together; and one aggregate check (`ci-ok`) for branch protection to
-require. Actions are pinned by commit SHA. GitHub enforces branch protection on a private repository only on a paid plan, so until the repository is public the rule (one approving review, `ci-ok` green) was kept by hand: every pull request so far has an approving review and green checks before its merge.
+require. Actions are pinned by commit SHA. GitHub enforces branch protection on a private repository only on a paid plan, so until the repository is public the rule (one approving review, `ci-ok` green) was kept by hand. Every pull request has an approving review. One (#19) was merged while its end-to-end check was still running; the check failed (the test harness did not yet know the scorer had moved to the local model), and #20 fixed it within the hour. Since then every merge goes through `scripts/merge_pr.sh`, which refuses a pull request without an approving review or with a check that is not green.
 
 **Delivery.** Jenkins runs in a container beside the cluster, configured from code (image,
 pinned plugins, configuration as code). The pipeline polls the repository and runs: checkout,
 build images, push to the registry, deploy with kustomize, wait for the rollouts, smoke test, and
 at night the evaluation job compared with the stored baseline. Every image is tagged with the
 commit SHA. A failing stage stops the pipeline, and when the deploy had started, the Deployments
-it changed are rolled back. [[JENKINS_TEXT]]
+it changed are rolled back. On 5 December the pipeline ran nine times, each build after a merge
+to `main`: a normal build takes 37 to 66 s from checkout to a green smoke test (building the 17
+images 10 to 32 s with the layer cache, waiting for the rollouts 9 to 32 s). Build 5 was started
+with `FORCE_FAIL`: it deployed the merge of PR #23, passed the nine smoke checks, then failed on
+purpose; the post-failure step put each of the 15 Deployments back on the revision it had before
+the deploy, in 19 s, and the evaluation stage was skipped (Figure 12). Build 6 deployed the same
+commit again; build 8 deployed the measured requests and limits in 56 s and build 9 a fix to the trace page; all 18 pods came up both times.
 
 **Kubernetes design.** One namespace with 15 Deployments, 3 StatefulSets (Postgres, Qdrant,
 Redis) with their volumes, 4 CronJobs (three scouts and ingestion), 2 Jobs (evaluation, model
@@ -231,17 +284,42 @@ DNS and traffic inside the namespace are allowed; only pods labelled `app=tool-l
 public addresses (private ranges stay closed); ingress is allowed to the two entry points.
 `scripts/netpol_test.sh` checks it on the running cluster: from the gateway pod a name lookup works but a request to `https://example.com` fails with "network is unreachable"; the same request from the tools pod returns HTTP 200; and the gateway still reaches the tools service inside the namespace. k3s enforces NetworkPolicy with its built-in controller, so no extra network plugin was needed.
 
-**Requests and limits.** [[RESOURCES_TEXT]]
+**Requests and limits.** `scripts/measure_resources.sh` samples `kubectl top` every 15 s; we ran it
+for six minutes twice on 5 December, once during a Validate, Challenge and What-if run and once
+during a Discover run (files in `k8s/measurements/`). The rule: request = typical use under load,
+memory limit = peak plus at least half. The measurements changed two values: model-server's memory
+(request 2 Gi to 1 Gi, limit 3 Gi to 2 Gi) and Redis's request (64 to 96 Mi). Two pods use their
+whole CPU limit under load, on purpose: llama.cpp runs one thread per core it is given, and kb
+embeds and reranks with every core it has.
 
-[[RESOURCES_TABLE]]
+| Pod | Peak CPU | Peak memory | Request (CPU / memory) | Limit (CPU / memory) |
+|---|---|---|---|---|
+| model-server | 2,999m | 1,045 Mi | 500m / 1 Gi | 3 / 2 Gi |
+| kb | 1,996m | 1,028 Mi | 200m / 768 Mi | 2 / 2 Gi |
+| analyst | 275m | 235 Mi | 100m / 256 Mi | 1 / 512 Mi |
+| postgres | 40m | 101 Mi | 100m / 256 Mi | 500m / 512 Mi |
+| qdrant | 25m | 104 Mi | 100m / 256 Mi | 500m / 1 Gi |
+| redis | 49m | 83 Mi | 50m / 96 Mi | 250m / 256 Mi |
+| gateway | 34m | 60 Mi | 100m / 128 Mi | 500m / 256 Mi |
+| 10 other services (each) | at most 168m | at most 108 Mi | 50m / 128 Mi | 500m / 256 Mi |
+| ui | 4m | 10 Mi | 10m / 32 Mi | 100m / 96 Mi |
 
-**Rollout and rollback.** [[ROLLOUT_TEXT]]
+The requests of the Deployments and StatefulSets add up to 1.7 CPU and 4.0 Gi, which leaves room
+on the 6-CPU, 8 GB WSL machine for the CronJobs and Jobs.
+
+**Rollout and rollback.** The 14 service Deployments use a RollingUpdate with `maxUnavailable: 0`,
+so the old pod serves until the new one is ready; model-server is replaced (Recreate) so two copies
+of the model never share the memory, and the scorer uses the hosted model meanwhile. `scripts/rollout_demo.sh` shows it on the verdict
+service: it switches the image to a second tag, waits for the rollout, shows the two ReplicaSets
+and the new revision, then runs `kubectl rollout undo` and checks that the image tagged with the
+deployed commit SHA is back (Figure 13). Jenkins' automatic rollback uses the same mechanism, to
+an exact revision per Deployment.
 
 ## 8. Known limits and next steps
 
 **Limits.**
 
-- *Hand-made labels are few.* The model comparison rests on [[N_CHECKED]] hand-checked rows and the
+- *Hand-made labels are few.* The model comparison rests on at least 60 hand-checked rows and the
   threshold tuning on 40 labelled ideas. Both numbers are small: a difference of one or two ideas
   moves a rate by several points, so the tuning keeps the simplest setting near the best one and
   reports how it changes when single ideas are left out.
@@ -254,9 +332,13 @@ public addresses (private ranges stay closed); ingress is allowed to the two ent
   the calls already in flight (cents at most); the run then stops and asks.
 - *One laptop.* A single-node cluster with 16 GB of memory: no high availability, and training
   and the cluster cannot run at the same time. Requests and limits come from measurements under
-  light load ([[MEASURED_WHEN]]), not a load test.
-- *Scoring on CPU.* The fine-tuned model answers in [[LOCAL_LATENCY]] per score on CPU, slower than the
-  hosted model; the scorer falls back to the hosted model when the local one fails or is down.
+  light load (one user, 5 December), not a load test.
+- *Scoring on CPU.* The fine-tuned model answers in 7 to 10 s per score on an idle CPU and in 20 to
+  39 s while both of its slots are busy, slower than the hosted model. A Discover run asks for about 24 scores at once:
+  the rest go to the hosted model after a short wait, so under load most scores are hosted ones.
+- *Runs in flight during a deploy.* A run is stored step by step, but a run that is inside a step
+  when its orchestrator pod is replaced is not picked up again by the new pod; it stays "running"
+  and has to be started again. We saw this once, when a merge was deployed during a Discover run.
 - *Observability.* One dashboard page instead of Prometheus and Grafana, and drift is compared
   with the previous report only, with no alerting.
 - *Branch protection* is not enforced by GitHub while the repository is private on the free plan.
@@ -269,4 +351,37 @@ autoscaler from data, and alerts on the drift flags.
 
 ## Screenshots
 
-[[SCREENSHOTS]]
+All taken on 5 December 2026 from the deployed system on the k3d cluster (real agents, models and
+knowledge base), with a throwaway test account.
+
+<div class="shot"><img src="screenshots/ui-questions.png" alt="Questions before scoring"><p>Figure 2. Validate asks about what the idea leaves open (who it is for, the scope) before it spends money on scoring.</p></div>
+
+<div class="shot"><img src="screenshots/ui-live-run.png" alt="A Validate run in progress"><p>Figure 3. A run in progress: each step and agent appears as it happens (server-sent events from the gateway).</p></div>
+
+<div class="shot tall"><img src="screenshots/ui-verdict.png" alt="Verdict card"><p>Figure 4. The verdict card: gates first, then six scores with their evidence and confidence, and the smallest changes that would turn it into a GO.</p></div>
+
+<div class="shot"><img src="screenshots/ui-whatif.png" alt="What-if result, version 2"><p>Figure 5. "Cut scope" applied (after PR #23): version 2 of the idea, what changed (NO-GO to PIVOT, stable at 54) and the gates, now all passed.</p></div>
+
+<div class="shot"><img src="screenshots/ui-challenge.png" alt="Challenge result"><p>Figure 6. Challenge of the Demand score: the Skeptic's objection was backed by the evidence, so the Critic removed the claim, Demand fell from 4 to 3.5 and the card was recomputed (still NO-GO).</p></div>
+
+<div class="shot"><img src="screenshots/ui-trace.png" alt="Run trace"><p>Figure 7. The trace of one run: every step, tool call and model call with its agent, latency, tokens and cost.</p></div>
+
+<div class="shot"><img src="screenshots/ui-history.png" alt="History"><p>Figure 8. History: every idea with its versions and verdicts.</p></div>
+
+<div class="shot"><img src="screenshots/ui-discover-live.png" alt="Discover in progress"><p>Figure 9. Discover in progress: ideas from the gaps, the Skeptic's debate, then validation of the survivors.</p></div>
+
+<div class="shot"><img src="screenshots/ui-discover-results.png" alt="Discover results"><p>Figure 10. Discover results: the surviving ideas ranked, each with its verdict and the reason for it.</p></div>
+
+<div class="shot tall"><img src="screenshots/agentops-dashboard.png" alt="AgenticOps dashboard"><p>Figure 11. The AgenticOps dashboard: runs, cost per verdict, latency per agent, cache hits, scorer fallbacks, approvals, blocked injections and the drift report.</p></div>
+
+<div class="shot"><img src="screenshots/jenkins-failure-rollback.png" alt="Jenkins failing build and rollback"><p>Figure 12. Jenkins build 5 with FORCE_FAIL: the smoke test passes, the build fails on purpose and every Deployment it changed is rolled back.</p></div>
+
+<div class="shot"><img src="screenshots/rollout-rollback.png" alt="Rolling update and rollback"><p>Figure 13. A rolling update of the verdict service to a second tag and `kubectl rollout undo` back to the commit-tagged image.</p></div>
+
+<div class="shot"><img src="screenshots/cluster-objects.png" alt="Kubernetes objects"><p>Figure 14. The namespace: 15 Deployments, 3 StatefulSets, the gateway's autoscaler, 4 CronJobs, 5 NetworkPolicies and the Ingress.</p></div>
+
+<div class="shot"><img src="screenshots/networkpolicy-test.png" alt="NetworkPolicy test"><p>Figure 15. `scripts/netpol_test.sh`: the gateway cannot reach the internet, the tool layer can, and traffic inside the namespace works.</p></div>
+
+<div class="shot"><img src="screenshots/actions-green.png" alt="GitHub Actions checks"><p>Figure 16. The checks of a pull request on GitHub Actions, all green.</p></div>
+
+<div class="shot"><img src="screenshots/actions-failing.png" alt="A failing check"><p>Figure 17. A failing run (PR #13, first push): the end-to-end suite failed, so `ci-ok` failed too; the fix was pushed to the same pull request before its merge.</p></div>
