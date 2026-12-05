@@ -268,21 +268,21 @@ One workflow runs 40 checks: ruff and mypy; unit tests per module; the interface
 check, tests and build; the retrieval gate; a Docker build of each of the 17 images with a
 vulnerability scan (Trivy, fails on CRITICAL); validation of the manifests; the end-to-end suite
 with every service wired together; and one aggregate check (`ci-ok`) for branch protection to
-require. Actions are pinned by commit SHA. GitHub enforces branch protection on a private repository only on a paid plan, so until the repository is public the rule (one approving review, `ci-ok` green) was kept by hand. Every pull request has an approving review. One (#19) was merged while its end-to-end check was still running; the check failed (the test harness did not yet know the scorer had moved to the local model), and #20 fixed it within the hour. Since then every merge goes through `scripts/merge_pr.sh`, which refuses a pull request without an approving review or with a check that is not green. On the afternoon of 5 December GitHub stopped starting Actions jobs for the account (a billing limit) and refused new reviews, so the last two pull requests (#30, #31) were merged by the repository owner without a review or a GitHub check; the same checks were run on the laptop first (ruff, mypy, the unit tests of every changed module, the end-to-end suite, the manifest validation) and their result is posted on each pull request.
+require. Actions are pinned by commit SHA. GitHub enforces branch protection on a private repository only on a paid plan, so until the repository is public the rule (one approving review, `ci-ok` green) was kept by hand. Every pull request has an approving review. One (#19) was merged while its end-to-end check was still running; the check failed (the test harness did not yet know the scorer had moved to the local model), and #20 fixed it within the hour. Since then every merge goes through `scripts/merge_pr.sh`, which refuses a pull request without an approving review or with a check that is not green. On the afternoon of 5 December GitHub stopped starting Actions jobs for the account (a billing limit) and refused new reviews, so the last four pull requests (#30 to #33) were merged by the repository owner without a review or a GitHub check; the same checks were run on the laptop first (ruff, mypy, the unit tests of every changed module, the end-to-end suite, the manifest validation) and their result is posted on each pull request.
 
 **Delivery.** Jenkins runs in a container beside the cluster, configured from code (image,
 pinned plugins, configuration as code). The pipeline polls the repository and runs: checkout,
 build images, push to the registry, deploy with kustomize, wait for the rollouts, smoke test, and
 at night the evaluation job compared with the stored baseline. Every image is tagged with the
 commit SHA. A failing stage stops the pipeline, and when the deploy had started, the Deployments
-it changed are rolled back. On 5 December the pipeline ran thirteen times, twelve after a merge
+it changed are rolled back. By the evening of 5 December the pipeline had run fifteen times, fourteen after a merge
 to `main` and one on the nightly timer: a build takes 37 to 196 s from checkout to a green smoke
 test (building the 17 images 10 to 128 s with the layer cache, depending on how many changed;
 waiting for the rollouts 9 to 54 s). Build 5 was started
 with `FORCE_FAIL`: it deployed the merge of PR #23, passed the nine smoke checks, then failed on
 purpose; the post-failure step put each of the 15 Deployments back on the revision it had before
 the deploy, in 19 s, and the evaluation stage was skipped (Figure 14). Build 6 deployed the same
-commit again; build 8 deployed the measured requests and limits in 56 s and build 9 a fix to the trace page; all 18 pods came up both times. Build 10, the first nightly one, passed the smoke test and then failed in the evaluation stage, because no idea had been labelled yet (section 3); the rollback found no Deployment changed. Since PR #31 the stage reports itself skipped, and passes, until `eval/labelled/ideas.jsonl` holds a labelled idea. Builds 11 to 13 deployed PRs #22 and #28, #29 and #30 in 115 to 196 s.
+commit again; build 8 deployed the measured requests and limits in 56 s and build 9 a fix to the trace page; all 18 pods came up both times. Build 10, the first nightly one, passed the smoke test and then failed in the evaluation stage, because no idea had been labelled yet (section 3); the rollback found no Deployment changed. Since PR #31 the stage reports itself skipped, and passes, until `eval/labelled/ideas.jsonl` holds a labelled idea. Builds 11 to 15 deployed PRs #22 and #28, #29, #30, #31 and #32 in 53 to 196 s.
 
 **Kubernetes design.** One namespace with 15 Deployments, 3 StatefulSets (Postgres, Qdrant,
 Redis) with their volumes, 4 CronJobs (three scouts and ingestion), 2 Jobs (evaluation, model
@@ -362,7 +362,7 @@ autoscaler from data, and alerts on the drift flags.
 
 All taken on 5 December 2026 from the deployed system on the k3d cluster (real agents, models and
 knowledge base), with throwaway test accounts. Figures 2 to 8 were taken before PR #29 changed the
-look of the pages; Figures 9 to 12 after PR #30.
+look of the pages; Figures 9 to 12 after PR #32.
 
 <div class="shot"><img src="screenshots/ui-questions.png" alt="Questions before scoring"><p>Figure 2. Validate asks about what the idea leaves open (who it is for, the scope) before it spends money on scoring.</p></div>
 
@@ -378,13 +378,13 @@ look of the pages; Figures 9 to 12 after PR #30.
 
 <div class="shot"><img src="screenshots/ui-history.png" alt="History"><p>Figure 8. History: every idea with its versions and verdicts.</p></div>
 
-<div class="shot"><img src="screenshots/ui-discover-live.png" alt="Discover in progress"><p>Figure 9. Discover in progress, one minute in: niches matched, ideas drafted from the gaps, the Skeptic and the Critic done, the survivors being validated.</p></div>
+<div class="shot"><img src="screenshots/ui-discover-live.png" alt="Discover in progress"><p>Figure 9. Discover in progress, 72 s in: niches matched, ideas drafted from the gaps, the Skeptic and the Critic done, the survivors being validated.</p></div>
 
-<div class="shot"><img src="screenshots/ui-discover-results.png" alt="Discover results"><p>Figure 10. Discover results (after PR #30), about 4.5 minutes after the click: four survivors from four fields (shops, teachers, developers, fitness), each with the reason that decided its verdict. The Critic dropped one idea; three of the six niches were variety niches.</p></div>
+<div class="shot"><img src="screenshots/ui-discover-results.png" alt="Discover results"><p>Figure 10. Discover results (after PR #32), about 4.3 minutes after the click: four survivors from four fields (developer tools, small-business hiring, communication, health), each with the reason that decided its verdict. The fourth is NO-GO because the risk gate found a blocker (medical advice). The Critic dropped one idea; three of the six niches were variety niches.</p></div>
 
 <div class="shot tall"><img src="screenshots/ui-profile.png" alt="Profile form"><p>Figure 11. The profile form (PR #29): steppers with common values and the total hours the feasibility gate uses, skills and fields picked with one click, goal and compute as cards.</p></div>
 
-<div class="shot tall"><img src="screenshots/ui-discover-verdict.png" alt="Verdict card of a Discover idea"><p>Figure 12. The verdict card of the first idea in Figure 10: the idea, the verdict and why, the four gates, the sensitivity result, six scores with their confidence, weight and evidence, and what would make it a GO.</p></div>
+<div class="shot tall"><img src="screenshots/ui-discover-verdict.png" alt="Verdict card of a Discover idea"><p>Figure 12. The verdict card of the first idea in Figure 10: the idea, the verdict and why, the four gates (the feasibility gate states the hours the verdict used: about 118 h of work, 1,080 h available), the sensitivity result, six scores with their confidence, weight and evidence, and three changes that would make it a GO.</p></div>
 
 <div class="shot tall"><img src="screenshots/agentops-dashboard.png" alt="AgenticOps dashboard"><p>Figure 13. The AgenticOps dashboard: runs, cost per verdict, latency per agent, cache hits, scorer fallbacks, approvals, blocked injections and the drift report.</p></div>
 
