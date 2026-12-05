@@ -14,6 +14,7 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 from ivcommon.schemas import (
+    DIMENSION_NAMES,
     Gap,
     GeneratedIdea,
     IdeaInput,
@@ -43,6 +44,15 @@ STRONG_EVIDENCE_ITEMS = 2
 NICHES_TOP_K = 3
 VARIETY_K = 3  # niches outside the profile's interests, when the run explores
 GAPS_LIMIT = 20
+# Two ideas sharing more than this share of their content words (title, target user, first sentence of the
+# pitch) are the same idea; the later one is dropped before validation.
+SAME_IDEA_OVERLAP = 0.5
+_STOP_WORDS = frozenset({
+    "the", "and", "for", "with", "that", "this", "from", "into", "who", "what", "where", "when", "their",
+    "they", "them", "get", "gets", "can", "your", "you", "our", "its", "are", "was", "has", "have", "not",
+    "but", "all", "any", "each", "one", "two", "use", "uses", "used", "using", "via", "per", "tool", "tools",
+    "app", "apps", "platform", "helps", "help", "lets", "let", "make", "makes",
+})
 # Evidence references such as "[card_da0cb853#c2]" in generated text. The ids stay in gap_evidence_ids.
 _EVIDENCE_REF = re.compile(r"\s*\[card_[A-Za-z0-9]+#c\d+\]")
 DEFAULT_WISH = "software project ideas a student can build"
@@ -91,15 +101,49 @@ def unique_refs(ideas: list[GeneratedIdea], taken: set[str], round_no: int) -> l
     return out
 
 
+def idea_words(idea: GeneratedIdea) -> set[str]:
+    """Content words of the title, the target user and the pitch's first sentence, plurals folded."""
+    text = " ".join([idea.title, idea.target_user, re.split(r"(?<=[.!?])\s", idea.pitch.strip(), maxsplit=1)[0]])
+    words: set[str] = set()
+    for word in re.findall(r"[a-z0-9]+", text.lower()):
+        if word in _STOP_WORDS or (len(word) < 3 and not word.isdigit()):
+            continue
+        if word.endswith("ies") and len(word) > 4:
+            word = word[:-3] + "y"
+        elif word.endswith(("ches", "shes", "sses", "xes")):
+            word = word[:-2]
+        elif word.endswith("s") and not word.endswith("ss") and len(word) > 3:
+            word = word[:-1]
+        words.add(word)
+    return words
+
+
+def same_idea(a: GeneratedIdea, b: GeneratedIdea, threshold: float = SAME_IDEA_OVERLAP) -> bool:
+    """Do two generated ideas describe the same product for the same people? Word overlap (Jaccard)."""
+    left, right = idea_words(a), idea_words(b)
+    if not left or not right:
+        return False
+    return len(left & right) / len(left | right) > threshold
+
+
 def short_reason(verdict: Verdict) -> str:
-    if verdict.reasons:
-        return verdict.reasons[0][:240]
-    if verdict.verdict == "GO":
+    """One line for a ranked idea: the reason that decided the verdict, not just the first one listed."""
+    reasons = verdict.reasons
+    decided = next((r for r in reasons if " gate failed" in r or r.startswith("Confidence is too low")), None)
+    if decided is None:
+        line = next((r for r in reasons if r.startswith(("Score is", "Below the floor"))), None)
+        if line is not None:
+            decided = f"{verdict.score:g} of 100. {line}" if verdict.score is not None else line
+            if verdict.verdict == "GO" and verdict.weakest_dimension:
+                decided += f" Weakest: {DIMENSION_NAMES.get(verdict.weakest_dimension, verdict.weakest_dimension)}."
+    if decided is not None:
+        return decided[:240]
+    if verdict.verdict == "GO" and verdict.score is not None:
         return f"Scores {verdict.score:g} of 100 and passes every gate."
     if verdict.verdict == "PIVOT" and verdict.weakest_dimension:
-        return f"Close, but weakest on {verdict.weakest_dimension}."
+        return f"Close, but weakest on {DIMENSION_NAMES.get(verdict.weakest_dimension, verdict.weakest_dimension)}."
     failed = [f"{gate}: {verdict.gate_details.get(gate, 'failed')}" for gate, state in verdict.gates.items() if state == "fail"]
-    return ("; ".join(failed) or "; ".join(verdict.missing) or verdict.verdict)[:240]
+    return ("; ".join(failed) or "; ".join(verdict.missing) or (reasons[0] if reasons else verdict.verdict))[:240]
 
 
 def rank_ideas(validated: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -309,20 +353,33 @@ async def critic_run(rt: Runtime, ctx: RunContext) -> dict[str, Any]:
     for entry in accepted:
         if is_defeating(entry):
             defeated.setdefault(entry["ref"], entry)
-    dropped = [
-        {
-            "ref": idea.ref, "title": idea.title, "round": _round(ctx), "dimension": defeated[idea.ref]["dimension"],
-            "reason": defeated[idea.ref]["claim"], "evidence_ids": defeated[idea.ref]["evidence_ids"],
-        }
-        for idea in ctx.round_ideas if idea.ref in defeated
-    ]
+    dropped: list[dict[str, Any]] = []
+    survivors: list[GeneratedIdea] = []
+    kept = list(ctx.survivors)  # earlier rounds' survivors, then this round's as they are kept
+    for idea in ctx.round_ideas:
+        if idea.ref in defeated:
+            entry = defeated[idea.ref]
+            dropped.append({
+                "ref": idea.ref, "title": idea.title, "round": _round(ctx), "dimension": entry["dimension"],
+                "reason": entry["claim"], "evidence_ids": entry["evidence_ids"],
+            })
+            continue
+        twin = next((other for other in kept if same_idea(idea, other)), None)
+        if twin is not None:  # validating it again would cost a full run and list the same idea twice
+            dropped.append({
+                "ref": idea.ref, "title": idea.title, "round": _round(ctx), "dimension": "differentiation",
+                "reason": f"repeats \"{twin.title}\"", "evidence_ids": [],
+            })
+            continue
+        kept.append(idea)
+        survivors.append(idea)
     for entry in dropped:
         await rt.event(
             ctx, "info", agent=CRITIC, message=f"dropped \"{entry['title']}\": {entry['reason']}", data=entry
         )
     return {
         "round": _round(ctx),
-        "survivors": _dump([idea for idea in ctx.round_ideas if idea.ref not in defeated]),
+        "survivors": _dump(survivors),
         "dropped": dropped,
         "accepted": len(accepted),
         "discarded": len(discarded),

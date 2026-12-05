@@ -21,6 +21,7 @@ import math
 from dataclasses import dataclass, field
 
 from ivcommon.schemas import (
+    DIMENSION_NAMES,
     DIMENSIONS,
     FLOOR_DIMENSIONS,
     ChallengeAdjustment,
@@ -38,15 +39,6 @@ from .config import Rules
 
 GATES = ("evidence", "feasibility", "risk", "duplicate")
 EPS = 1e-9
-# How the reasons name the dimensions. The keys stay in every other field.
-DIMENSION_NAMES = {
-    "demand_pain": "demand and pain",
-    "competition": "competition",
-    "differentiation": "differentiation",
-    "feasibility": "feasibility",
-    "risk": "risk",
-    "learning": "learning and portfolio value",
-}
 
 
 # --------------------------------------------------------------------------- arithmetic

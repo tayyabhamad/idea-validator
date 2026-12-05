@@ -83,8 +83,8 @@ def score(dimension: str, value: float, evidence: list[str], confidence: float =
 
 def generated(ref: str, title: str, hours: float = 60) -> dict[str, Any]:
     return {
-        "ref": ref, "title": title, "pitch": f"{title}: a tool for students that tracks one thing well.",
-        "target_user": "students", "core_features": ["tracking", "reminders"], "niche_id": "n1",
+        "ref": ref, "title": title, "pitch": f"{title} for its users.",
+        "target_user": f"{title.lower()} users", "core_features": ["tracking", "reminders"], "niche_id": "n1",
         "gap_evidence_ids": ["card_g#c0"], "est_hours": hours,
     }
 
