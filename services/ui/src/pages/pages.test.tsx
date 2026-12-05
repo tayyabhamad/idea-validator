@@ -331,6 +331,9 @@ describe('trace page', () => {
     expect(rows[3]).toHaveTextContent('3demand_painllm_callscorer-ft-v11,200 / 180$0.0021950 msNo—');
     expect(rows[4]).toHaveTextContent('TimeoutError: fetch timed out after 30 s');
     expect(rows[5]).toHaveTextContent('Total, 4 steps1,380$0.002131,046 ms11');
+    // The run's wall-clock time (first to last record), not the sum of the step latencies (31 s).
+    const totals = screen.getByLabelText('Run totals');
+    expect(within(totals).getByText('Run time').nextSibling).toHaveTextContent('33 s');
   });
 
   it('filters the steps and opens one in a detail drawer', async () => {

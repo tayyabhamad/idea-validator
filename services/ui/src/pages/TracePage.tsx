@@ -9,7 +9,7 @@ import { PageHeader } from '../components/PageHeader';
 import { Empty, ErrorMessage, Loading } from '../components/States';
 import { useLoad } from '../hooks/useLoad';
 import { usePageTitle } from '../hooks/usePageTitle';
-import { formatInt, formatTime, formatUsd } from '../lib/labels';
+import { formatDuration, formatInt, formatTime, formatUsd } from '../lib/labels';
 
 const KINDS = [
   { value: '', label: 'All kinds' },
@@ -31,6 +31,14 @@ function totalsOf(records: TraceRecord[]) {
     }),
     { tokens: 0, cost: 0, latency: 0, hits: 0, errors: 0 },
   );
+}
+
+/** Wall-clock time from the first record to the last. Step latencies are not added up: steps run
+ *  in parallel and a parent step's latency already holds its children's. */
+function runTimeOf(records: TraceRecord[]): number | null {
+  const times = records.map((record) => (record.ts ? Date.parse(record.ts) : Number.NaN)).filter(Number.isFinite);
+  if (times.length < 2) return null;
+  return Math.max(...times) - Math.min(...times);
 }
 
 function json(value: unknown): string {
@@ -113,6 +121,7 @@ export function TracePage() {
   const records = trace.data ?? [];
   const shown = records.filter((record) => matches(record, query) && (!kind || record.kind === kind) && (!errorsOnly || record.error));
   const all = totalsOf(records);
+  const runTime = runTimeOf(records);
   const totals = totalsOf(shown);
   const slowest = Math.max(1, ...records.map((record) => record.latency_ms));
   const selected = records.find((record) => record.step_id === open) ?? null;
@@ -153,7 +162,7 @@ export function TracePage() {
               { label: 'Steps', value: formatInt(records.length) },
               { label: 'Tokens', value: formatInt(all.tokens) },
               { label: 'Cost', value: formatUsd(all.cost) },
-              { label: 'Total latency', value: `${formatInt(all.latency)} ms` },
+              { label: 'Run time', value: runTime === null ? '—' : formatDuration(runTime) },
               { label: 'Cache hits', value: formatInt(all.hits) },
               { label: 'Errors', value: formatInt(all.errors), tone: all.errors > 0 ? 'bad' : undefined },
             ].map((tile) => (
