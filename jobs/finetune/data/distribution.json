@@ -1,0 +1,74 @@
+{
+  "total": 360,
+  "target": 360,
+  "ideas": 199,
+  "by_dimension": {
+    "demand_pain": {
+      "0": 17,
+      "1": 17,
+      "2": 17,
+      "3": 9,
+      "4": 0,
+      "5": 0
+    },
+    "competition": {
+      "0": 0,
+      "1": 12,
+      "2": 12,
+      "3": 12,
+      "4": 12,
+      "5": 12
+    },
+    "differentiation": {
+      "0": 15,
+      "1": 15,
+      "2": 15,
+      "3": 15,
+      "4": 0,
+      "5": 0
+    },
+    "feasibility": {
+      "0": 11,
+      "1": 11,
+      "2": 11,
+      "3": 11,
+      "4": 11,
+      "5": 5
+    },
+    "risk": {
+      "0": 9,
+      "1": 8,
+      "2": 11,
+      "3": 11,
+      "4": 11,
+      "5": 10
+    },
+    "learning": {
+      "0": 3,
+      "1": 24,
+      "2": 24,
+      "3": 7,
+      "4": 2,
+      "5": 0
+    }
+  },
+  "empty_cells": [
+    "demand_pain=4",
+    "demand_pain=5",
+    "competition=0",
+    "differentiation=4",
+    "differentiation=5",
+    "learning=5"
+  ],
+  "checked_rows": 0,
+  "review_selected_rows": 0,
+  "drafts": 1440,
+  "drafts_accepted": 1345,
+  "drafts_rejected": 95,
+  "drafts_cost_usd": 0.184111,
+  "label_models": [
+    "deepseek/deepseek-v4.1-flash-1017"
+  ],
+  "prompt_version": "score@v1",
+  "meets_course_minimum": true
+}
