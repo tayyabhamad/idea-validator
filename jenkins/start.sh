@@ -15,6 +15,8 @@
 #   JENKINS_SECRETS_DIR      where the secret files live (default $HOME/jenkins-secrets, outside
 #                            the repository)
 #   CLUSTER                  k3d cluster name (default idea)
+#   JENKINS_PORT             port of the web UI on this machine (default 8080; set another one
+#                            when something else already listens on 8080)
 #
 # What it does:
 #   1. writes the cluster's kubeconfig into the secrets folder, with the server address that
@@ -29,6 +31,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CLUSTER="${CLUSTER:-idea}"
 SECRETS_DIR="${JENKINS_SECRETS_DIR:-$HOME/jenkins-secrets}"
+JENKINS_PORT="${JENKINS_PORT:-8080}"
 COMPOSE=(docker compose -f "$HERE/docker-compose.yml")
 
 log() { printf '%s\n' "==> $*" >&2; }
@@ -100,7 +103,7 @@ fi
 
 # --- build and start ----------------------------------------------------------------------
 DOCKER_GID="$(stat -c '%g' /var/run/docker.sock)"
-export DOCKER_GID REPO_URL GIT_PRIVATE
+export DOCKER_GID REPO_URL GIT_PRIVATE JENKINS_PORT
 export JENKINS_SECRETS_DIR="$SECRETS_DIR"
 export K3D_NETWORK="$NETWORK"
 
@@ -109,7 +112,7 @@ log "building the image and starting the container"
 # (after the cluster was created again) needs a new container. Its data is in the volume.
 "${COMPOSE[@]}" up -d --build --force-recreate
 
-log "waiting for Jenkins to answer on http://localhost:8080 (first start takes a minute or two)"
+log "waiting for Jenkins to answer on http://localhost:$JENKINS_PORT (first start takes a minute or two)"
 ready=0
 for _ in $(seq 1 60); do
   if docker exec jenkins curl -fsS -o /dev/null http://localhost:8080/login 2>/dev/null; then
@@ -128,7 +131,7 @@ docker exec jenkins docker version --format 'docker server {{.Server.Version}}' 
 
 cat >&2 <<EOF
 
-Jenkins is running:  http://localhost:8080
+Jenkins is running:  http://localhost:$JENKINS_PORT
   user:      admin
   password:  in the file $SECRETS_DIR/JENKINS_ADMIN_PASSWORD
   job:       idea-validator  (repository: $REPO_URL)
