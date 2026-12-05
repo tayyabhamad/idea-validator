@@ -16,6 +16,7 @@ then stops the run and asks the user, instead of deciding a verdict on scores th
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Iterable
 from typing import Any
@@ -139,7 +140,46 @@ async def _ask_local(
     parent_step: int,
 ) -> ScoreOutput | None:
     """The fine-tuned model on the llama.cpp server. One retry on an invalid reply, none when the
-    server itself fails. Returns None when no valid reply was obtained."""
+    server itself fails. Returns None when no valid reply was obtained, or when no slot on the
+    server became free within `local_queue_s` (the caller then asks the hosted model)."""
+    slots = _local_slots(config.local_slots)
+    try:
+        await asyncio.wait_for(slots.acquire(), timeout=config.local_queue_s)
+    except TimeoutError:
+        async with tracer.step(
+            request.run_id, AGENT, "llm_call", tool="model-server",
+            input={"dimension": request.dimension, "prompt": PROMPT_VERSION, "attempt": 0},
+            parent_step=parent_step,
+        ) as span:
+            span.set(model=config.model, error=f"model server busy: no free slot within {config.local_queue_s:g} s")
+        return None
+    try:
+        return await _ask_local_in_slot(request, messages, schema, allowed, config, tracer, parent_step)
+    finally:
+        slots.release()
+
+
+_slots: tuple[asyncio.AbstractEventLoop, int, asyncio.Semaphore] | None = None
+
+
+def _local_slots(size: int) -> asyncio.Semaphore:
+    """One semaphore per event loop (the service has one; tests start a new loop per test)."""
+    global _slots
+    loop = asyncio.get_running_loop()
+    if _slots is None or _slots[0] is not loop or _slots[1] != size:
+        _slots = (loop, size, asyncio.Semaphore(max(size, 1)))
+    return _slots[2]
+
+
+async def _ask_local_in_slot(
+    request: RubricScoreRequest,
+    messages: list[dict[str, str]],
+    schema: type[ScoreOutput],
+    allowed: list[str],
+    config: ScorerConfig,
+    tracer: Tracer,
+    parent_step: int,
+) -> ScoreOutput | None:
     error = ""
     for attempt in range(2):
         asked = messages

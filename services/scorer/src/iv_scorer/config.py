@@ -45,6 +45,11 @@ class ScorerConfig:
     temperature: float = 0.1
     max_tokens: int = 220
     local_timeout_s: float = 40.0
+    # model-server runs on CPU: answers asked at the same time share the cores and all get slow.
+    # At most `local_slots` calls go to it at once; a call that waits longer than `local_queue_s`
+    # for a slot goes to the hosted model at once instead of timing out later.
+    local_slots: int = 2
+    local_queue_s: float = 10.0
 
 
 def parse_config(raw: dict[str, Any], backend_override: str = "") -> ScorerConfig:
@@ -56,6 +61,8 @@ def parse_config(raw: dict[str, Any], backend_override: str = "") -> ScorerConfi
         backend=backend,
         model=str(block.get("model", "scorer-lora@v1")),
         fallback_tier=str(block.get("fallback_tier", "agent")),
+        local_slots=max(int(block.get("local_slots", 2)), 1),
+        local_queue_s=max(float(block.get("local_queue_s", 10.0)), 0.0),
     )
 
 

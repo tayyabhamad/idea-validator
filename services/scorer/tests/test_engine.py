@@ -182,6 +182,43 @@ async def test_model_server_down_falls_back_without_a_retry(
 
 
 @respx.mock
+async def test_a_busy_model_server_sends_the_score_to_the_hosted_model_at_once(
+    monkeypatch: pytest.MonkeyPatch, evidence: list[EvidenceItem], traces: list[TraceRecord]
+) -> None:
+    calls: list[dict[str, Any]] = []
+    monkeypatch.setattr(engine, "llm_json", fake_llm_json(GOOD, calls))
+    local = respx.post(MODEL_SERVER).mock(return_value=chat(json.dumps(GOOD)))
+    config = ScorerConfig(backend="local", local_slots=1, local_queue_s=0.05)
+    slots = engine._local_slots(1)
+    await slots.acquire()  # another score holds the only slot
+    try:
+        result = await score(request(evidence), config, tracer)
+    finally:
+        slots.release()
+
+    assert local.call_count == 0 and len(calls) == 1
+    assert result.model == HOSTED_MODEL and result.score == 4
+    busy = next(r for r in traces if r.kind == "llm_call")
+    assert busy.error is not None and busy.error.startswith("model server busy")
+    assert next(r for r in traces if r.kind == "decision").output["fallback"] is True
+
+
+@respx.mock
+async def test_a_free_slot_is_used_and_given_back(evidence: list[EvidenceItem]) -> None:
+    local = respx.post(MODEL_SERVER).mock(return_value=chat(json.dumps(GOOD)))
+    config = ScorerConfig(backend="local", local_slots=1, local_queue_s=0.05)
+    for _ in range(3):  # one slot, three scores one after another: each finds it free again
+        assert (await score(request(evidence), config, tracer)).model == "scorer-lora@v1"
+    assert local.call_count == 3
+
+
+def test_the_slot_settings_are_read_from_the_config() -> None:
+    raw = {"scorer": {"backend": "local", "local_slots": 3, "local_queue_s": 4}}
+    assert (parse_config(raw).local_slots, parse_config(raw).local_queue_s) == (3, 4.0)
+    assert (parse_config({}).local_slots, parse_config({}).local_queue_s) == (2, 10.0)
+
+
+@respx.mock
 async def test_an_evidence_id_that_was_not_supplied_is_rejected(
     monkeypatch: pytest.MonkeyPatch, evidence: list[EvidenceItem]
 ) -> None:
