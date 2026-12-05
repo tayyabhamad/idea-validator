@@ -216,6 +216,8 @@ def evaluate(
         core.reasons.append("Feasibility gate failed: " + core.details["feasibility"] + ".")
         return core
     gates["feasibility"] = "pass"
+    # Shown on a passed gate too, so the card states the one effort figure the verdict used.
+    core.details["feasibility"] = f"about {facts.effort_hours:.0f} h of work, {total_hours:.0f} h available"
 
     # 3. Risk gate.
     if facts.risk_blockers:

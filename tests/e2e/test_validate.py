@@ -43,7 +43,7 @@ async def test_validate_runs_from_the_gateway_to_a_stored_verdict(system: System
     assert [score["dimension"] for score in verdict["scores"]] == list(DIMENSIONS)
     assert all(not score["abstained"] and score["evidence_ids"] for score in verdict["scores"])
     assert verdict["gates"] == {"evidence": "pass", "feasibility": "pass", "risk": "pass", "duplicate": "pass"}
-    assert verdict["versions"] == {"engine": "m11@v1", "rubrics": "r1", "profile_weights": "w1"}
+    assert verdict["versions"] == {"engine": "m11@v2", "rubrics": "r1", "profile_weights": "w1"}
 
     # It is stored, and the versions list returns it.
     versions = await system.versions(user, idea_id)

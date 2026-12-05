@@ -241,9 +241,8 @@ def test_refs_stay_unique_across_rounds() -> None:
 def test_a_generated_idea_becomes_scoreable_text() -> None:
     idea = GeneratedIdea(ref="i1", title="T", pitch="Splits bills.", target_user="flatmates",
                          core_features=["split", "remind"], est_hours=40)
-    assert idea_text(idea) == (
-        "Splits bills. Target user: flatmates. Core features: split; remind. Estimated build effort: about 40 hours."
-    )
+    # No "Estimated build effort": the Ideator's guess would contradict the feasibility estimate.
+    assert idea_text(idea) == "Splits bills. Target user: flatmates. Core features: split; remind."
 
 
 def test_evidence_references_are_left_out_of_the_idea_text() -> None:
