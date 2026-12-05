@@ -599,7 +599,9 @@ button.row-btn:hover:not(:disabled) {
   white-space: nowrap;
 }
 .trace-tool {
-  max-width: 16rem;
+  /* `anywhere` alone lets the table squeeze this column to one character per line */
+  min-width: 15rem;
+  max-width: 24rem;
   overflow-wrap: anywhere;
 }
 .trace-error {
