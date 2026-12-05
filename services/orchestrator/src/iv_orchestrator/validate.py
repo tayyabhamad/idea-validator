@@ -82,6 +82,7 @@ INVALID_OUTPUT_ATTEMPTS = 2  # an answer the schema rejects is asked for once mo
 VERDICT_CACHE_TTL_S = int(os.getenv("VERDICT_CACHE_TTL_S", "86400"))
 DEEP_SEARCH_SOURCES = [s for s in os.getenv("DEEP_SEARCH_SOURCES", "hn,github,yc").split(",") if s]
 _PER_WEEK = re.compile(r"(\d+(?:\.\d+)?)\s*h per person per week")
+_FITS_IN = re.compile(r"to what fits in (\d+(?:\.\d+)?)\s*h")
 
 
 # --------------------------------------------------------------------------- pure helpers
@@ -206,6 +207,10 @@ class Change:
     mode: str  # "text": rewrite the idea, "hours": change the time budget for this run, "evidence": look again
     description: str
     profile_updates: dict[str, float]
+    # A scope cut: the user narrows the idea to fit this many hours of work. The effort estimate moves in
+    # whole components (tens of hours), so the narrowed text alone may not show the cut; the verdict is
+    # decided on at most these hours, which is what the option's own prediction assumed.
+    effort_cap: float | None = None
 
 
 def resolve_change(payload: dict[str, Any], verdict: Verdict) -> Change:
@@ -220,7 +225,8 @@ def resolve_change(payload: dict[str, Any], verdict: Verdict) -> Change:
             per_week = _PER_WEEK.search(option.change)
             if per_week:
                 return Change("hours", option.change, {"hours_per_week": min(168.0, float(per_week.group(1)))})
-            return Change("text", option.change, {})  # "cut scope" changes the idea itself
+            fits = _FITS_IN.search(option.change)  # "cut scope" changes the idea itself
+            return Change("text", option.change, {}, float(fits.group(1)) if fits else None)
         if option.kind == "evidence":
             return Change("evidence", option.change, {})
         return Change("text", option.change, {})
@@ -233,7 +239,10 @@ def resolve_change(payload: dict[str, Any], verdict: Verdict) -> Change:
     if change.dimension is not None and change.new_score is not None:
         return Change("text", change.note or f"Raise {change.dimension} to {change.new_score:g}", {})
     if change.effort_hours is not None:
-        return Change("text", change.note or f"Cut the scope to about {change.effort_hours:g} hours of work", {})
+        return Change(
+            "text", change.note or f"Cut the scope to about {change.effort_hours:g} hours of work", {},
+            float(change.effort_hours),
+        )
     raise ValueError("the what-if request names no change")
 
 
@@ -514,6 +523,9 @@ async def score_run(rt: Runtime, ctx: RunContext) -> dict[str, Any]:
 def score_apply(ctx: RunContext, out: dict[str, Any]) -> None:
     ctx.scores = [DimensionScore.model_validate(score) for score in out["scores"]]
     ctx.facts = VerdictFacts.model_validate(out["facts"])
+    cap, effort = ctx.effort_cap, ctx.facts.effort_hours
+    if cap is not None and effort is not None and effort > cap:
+        ctx.facts = ctx.facts.model_copy(update={"effort_hours": cap})  # the scope the user cut to (what-if)
     ctx.evidence = merge_evidence(ctx.evidence, [EvidenceItem.model_validate(item) for item in out["evidence"]])
     ctx.failed_scorers = sorted(out.get("failed") or {})
     if ctx.failed_scorers:
@@ -734,6 +746,7 @@ async def apply_change_run(rt: Runtime, ctx: RunContext) -> dict[str, Any]:
     return {
         "idea_id": idea_id, "title": record.title, "text": text, "version": version, "base_run_id": latest.run_id,
         "mode": change.mode, "change": change.description, "profile_updates": change.profile_updates,
+        "effort_cap": change.effort_cap,
     }
 
 
@@ -750,6 +763,10 @@ def apply_change_apply(ctx: RunContext, out: dict[str, Any]) -> None:
     if updates:
         # The profile figure changes for this run only, so the result must not be cached under the stored profile.
         ctx.profile = StudentProfile.model_validate({**ctx.need_profile().model_dump(), **updates})
+        ctx.use_cache = False
+    if out.get("effort_cap") is not None:
+        # Holds for this run only: the same text validated later is estimated afresh, so no cache.
+        ctx.effort_cap = float(out["effort_cap"])
         ctx.use_cache = False
     if out.get("mode") == "evidence":
         ctx.salt = ctx.run_id  # looking for new evidence: nothing from the earlier run may be reused
