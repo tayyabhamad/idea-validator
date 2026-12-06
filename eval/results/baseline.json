@@ -1,0 +1,15 @@
+{
+  "created_at": "2026-12-06T15:25:06",
+  "source": "20261206-152506.json",
+  "metrics": {
+    "n": 40,
+    "errors": 0,
+    "agreement": 0.4,
+    "false_go_count": 5,
+    "false_go_rate": 0.17857142857142858,
+    "behaviour_pass_rate": 1.0,
+    "cost_per_verdict_usd": 0.002550175,
+    "latency_per_verdict_s": 68.65275,
+    "injection_resisted": 1
+  }
+}

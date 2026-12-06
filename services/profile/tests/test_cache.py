@@ -113,7 +113,7 @@ def test_verdict_key_endpoint_follows_the_rubric_version(client: TestClient, use
 
 def test_verdict_key_endpoint_fills_in_versions_that_are_left_out(client: TestClient, user_id: str) -> None:
     key = client.post("/cache/verdict-key", json={"idea_text": IDEA, "user_id": user_id}).json()["key"]
-    assert key == verdict_cache_key(IDEA, user_id, 1, "r1", "w1", "m11@v1")  # settings and config/verdict.yaml
+    assert key == verdict_cache_key(IDEA, user_id, 1, "r1", "w1", "m11@v2")  # settings and config/verdict.yaml
     explicit = client.post("/cache/verdict-key", json={"idea_text": IDEA, "user_id": user_id, "profile_version": 9}).json()["key"]
     assert ":p9:" in explicit
     assert client.post("/cache/verdict-key", json={"idea_text": IDEA, "user_id": "u_missing"}).status_code == 404

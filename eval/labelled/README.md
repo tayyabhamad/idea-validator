@@ -9,6 +9,25 @@ and compares the system's verdict with the verdict two people gave by hand.
 | `ideas.jsonl` | The labelled set the harness reads. Written by `labelling import`, never by hand. It does not exist until the labelling below is done. |
 | `sheets/` | The two labellers' sheets and `disagreements.csv`. Commit them: they are the record that the labelling was independent. |
 
+## Who labelled the set in this repository
+
+**The verdicts in `ideas.jsonl` were given by an AI assistant, not by people.** The team did not
+get to the hand labelling before the deadline, so on 6 December 2026 the procedure below was run
+with AI labellers in place of the two team members:
+
+- `A1` and `A2` are two separate passes of Claude (a Sonnet and an Opus sub-agent of Claude Code),
+  each in its own context. Each saw only its own sheet: the idea text and the profile, with the
+  ideas numbered in sheet order, so neither the `lab_` ids nor the `category` column were visible.
+  Neither saw the other's verdicts, the system's output or the knowledge base.
+- They agreed on 28 of the 40 ideas (70 %, Cohen's kappa 0.56).
+- A third separate pass read the 12 ideas they differed on, with both verdicts and reasons, and
+  decided each one (`sheets/disagreements.csv`). Those ideas carry `agreed: false`.
+
+So `human_verdict` is the field's name, not a description of these labels: every number computed
+from this set measures agreement with an AI reference. The empty sheets `labels_L1.csv` and
+`labels_L2.csv` are kept for two people to fill in; importing them replaces `ideas.jsonl`, and a
+new baseline is needed after that.
+
 ## Format of `ideas.jsonl`
 
 One JSON object per line:
