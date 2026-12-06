@@ -9,6 +9,8 @@
     a. jobs\finetune\review\review_sheet.csv   at least 60 rows checked (reviewer id R1 or R2 filled in)
     b. eval\labelled\sheets\labels_L1.csv      every row has a verdict, filled by labeller L1 alone
        eval\labelled\sheets\labels_L2.csv      the same for labeller L2
+                                               (other ids with -Labellers, for example A1,A2 for the
+                                               sheets the AI passes filled; see eval\labelled\README.md)
        eval\labelled\sheets\disagreements.csv  after the two have settled their differences together
                                                (this script writes it the first time; see step 3)
 
@@ -33,6 +35,8 @@
 
 .PARAMETER BaseUrl
   The gateway as this machine reaches it. Default http://localhost:8081/api (the k3d ingress).
+.PARAMETER Labellers
+  The two labeller ids whose sheets are merged (labels_<id>.csv). Default L1, L2.
 .PARAMETER From
   Start at this step (1 to 6), for example 4 after fixing the cluster.
 .PARAMETER UpdateBaseline
@@ -45,6 +49,7 @@
 #>
 param(
     [string]$BaseUrl = "http://localhost:8081/api",
+    [ValidateCount(2, 2)][string[]]$Labellers = @("L1", "L2"),
     [ValidateRange(1, 6)][int]$From = 1,
     [switch]$UpdateBaseline,
     [switch]$Approve
@@ -134,7 +139,7 @@ if ($From -le 2) {
 $script:Step = 3
 if ($From -le 3) {
     $env:PYTHONPATH = "$(Join-Path $RepoRoot 'jobs\evaluation\src');$(Join-Path $RepoRoot 'libs\common')"
-    $importArgs = @("-m", "iv_evaluation.labelling", "import", "--a", (Join-Path $Sheets "labels_L1.csv"), "--b", (Join-Path $Sheets "labels_L2.csv"))
+    $importArgs = @("-m", "iv_evaluation.labelling", "import", "--a", (Join-Path $Sheets ("labels_{0}.csv" -f $Labellers[0])), "--b", (Join-Path $Sheets ("labels_{0}.csv" -f $Labellers[1])))
     if (Test-Path -LiteralPath $Disagreements) {
         $resolved = Get-FilledRows $Disagreements "resolved_verdict"
         Write-Log "disagreements.csv exists, $resolved rows resolved"

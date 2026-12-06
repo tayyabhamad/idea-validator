@@ -20,6 +20,8 @@ Kubernetes cluster.
 | Knowledge base | 12,907 idea cards from 3 sources (Hacker News 6,714, GitHub 4,719, YC 1,474), 8,138 of them products |
 | Retrieval | Recall@10 0.95, MRR@10 0.91 on 22 hand-written queries |
 | Scoring model | Qwen2.5-1.5B-Instruct with a LoRA adapter, 360 examples, served on CPU as a 940 MB GGUF file |
+| Model comparison | 74 checked rows: mean error 2.06 (base), 0.96 (fine-tuned), 0.51 (hosted); real evidence ids 37 %, 100 %, 100 % |
+| Verdict evaluation | 40 labelled ideas (AI reference labels): agreement 40 %, 5 false GOs, all marked BORDERLINE; no failed run |
 | One Validate run | 76 s, $0.002, 150 trace records (live cluster, local scoring model) |
 | One Discover run | 234 s, $0.024, 646 trace records (4 ideas scored; 18 of 24 scorings went to the hosted model while the local one was busy) |
 | Tests | Over 1,000 Python tests, 90 interface tests, 9 end-to-end scenarios; 40 checks on every pull request |
@@ -115,13 +117,36 @@ model sees the anchors and the evidence and must return a score, a confidence, e
 one sentence. An answer that is not valid JSON, cites an id it was not given or leaves the range
 is retried once and then replaced by the fallback; a scorer with nothing to cite abstains.
 
-**Tuning.** *Pending the hand labels.* The thresholds and presets are still the brief's defaults
-(T_go 70, T_no 50, `config/verdict.yaml`). Two team members label 40 ideas, each alone, then
-settle their differences together; `scripts/after_labels.ps1` runs those ideas through the system
-once, and `python -m iv_evaluation.tune` recomputes every verdict over a grid of thresholds and
-presets from that one file, with no service called, and prints the confusion tables.
+**Tuning.** The labelled set has 40 ideas with a profile and a reference verdict each, ten each
+written as a clear GO, a clear NO-GO, a borderline case and a thin-evidence case. The reference
+verdicts are not human: the team did not label in time, so an AI assistant did (section 8). On
+6 December `python -m iv_evaluation.run` sent all 40 through the live system, with no failed run,
+and `python -m iv_evaluation.tune` recomputed every verdict from the recorded scores and facts,
+with no service called, for 216 settings (T_go 60 to 80, T_no 40 to 60, floor 1.0 to 2.0, three
+weight presets), counting a false GO three times. The current rules reproduced all 40 verdicts.
 
-<!-- tuning result and confusion tables (python -m iv_evaluation.tune) go here -->
+| Reference verdict | Before: GO | PIVOT | NO-GO | INSUFF. | After: GO | PIVOT | NO-GO | INSUFF. |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| GO (12) | **5** | 4 | 2 | 1 | **1** | 7 | 3 | 1 |
+| PIVOT (11) | 3 | **6** | 2 | 0 | 0 | **8** | 3 | 0 |
+| NO-GO (16) | 2 | 9 | **5** | 0 | 0 | 8 | **8** | 0 |
+| INSUFFICIENT EVIDENCE (1) | 0 | 0 | 1 | **0** | 0 | 0 | 1 | **0** |
+
+*Before* is the brief's values (T_go 70, T_no 50): agreement 16 of 40 (40 %), and **5 false GOs**
+among the 28 ideas the reference does not call GO (17.9 %), 2 of them on a reference NO-GO.
+*After* is the tuner's choice (T_go 75, T_no 60; floor and weights unchanged): agreement 17 of 40
+(42.5 %) and no false GO. Leaving one idea out at a time, 37 of 40 folds choose the same setting;
+on the idea left out agreement is 35 % and there is no false GO.
+
+**The ConfigMap keeps the brief's values** (T_go 70, T_no 50, floor 1.5, weights unchanged). The
+gain is one idea, and on ideas left out agreement is lower than before, which is the over-fitting
+the guide warns about. T_go 75 removes the false GOs by nearly removing GO: it finds 1 of the 12
+reference GOs (5 before). And the sensitivity check already marks the risk: all ten GO verdicts of
+the run, the five false ones included (scores 70 to 73), are BORDERLINE. The thresholds are not
+where the disagreement is. Of the 24 disagreements 18 were decided by the score, 5 by the
+feasibility gate and 1 by the evidence gate, and the scores of the three groups overlap (mean
+68.9 for the reference GOs, 66.2 for PIVOT, 61.9 for NO-GO; all between 52 and 75.5). The next
+step is the spread of the scores (rubric anchors, the model's judgment), measured on hand labels.
 
 
 **Worked example.** The example of the brief (Portfolio weights, scores 3.5, 2.0, 3.0, 4.0, 3.5,
@@ -189,7 +214,7 @@ lowers it by more than 0.05 (one query out of twenty).
 
 ## 5. Fine-tuning
 
-**Data.** 240 candidate ideas were formed from the knowledge base (niches and gaps, YC cards left out), each with a student profile and up to six evidence chunks. The hosted model (`deepseek-v4.1-flash`, tier bulk) drafted a label for each idea and dimension: a whole score from 0 to 5, the evidence ids it relied on and a one-line reason. Of 1,440 drafts, 95 were rejected by the checks (48 not valid JSON, 47 cited no evidence id). From the 1,345 accepted drafts, 360 rows of 199 ideas were kept, 60 per dimension, spread over the score levels as evenly as the drafts allowed. Six levels never appeared (demand 4 and 5, competition 0, differentiation 4 and 5, learning 5), so the model has never seen an example of them. The split is by idea, so no idea is in two sets: 260 rows to train, 26 to validate and 74 (20 ideas) reserved as the test set, to be checked by a person before they count. Drafting cost $0.18.
+**Data.** 240 candidate ideas were formed from the knowledge base (niches and gaps, YC cards left out), each with a student profile and up to six evidence chunks. The hosted model (`deepseek-v4.1-flash`, tier bulk) drafted a label for each idea and dimension: a whole score from 0 to 5, the evidence ids it relied on and a one-line reason. Of 1,440 drafts, 95 were rejected by the checks (48 not valid JSON, 47 cited no evidence id). From the 1,345 accepted drafts, 360 rows of 199 ideas were kept, 60 per dimension, spread over the score levels as evenly as the drafts allowed. Six levels never appeared (demand 4 and 5, competition 0, differentiation 4 and 5, learning 5), so the model has never seen an example of them. The split is by idea, so no idea is in two sets: 260 rows to train, 26 to validate and 74 (20 ideas) reserved as the test set. On 5 December the second team member (reviewer R1) checked all 74 test rows against the anchors and the evidence: 68 drafts were kept and 6 corrected (four Demand scores lowered, three of them to 0 because no evidence item described the problem; one Differentiation score from 3 to 0 for a copy of an existing product; one Feasibility score raised from 2 to 3), pull request #34. Drafting cost $0.18.
 
 **Settings.** Base model `Qwen/Qwen2.5-1.5B-Instruct` (1.54 B parameters, Apache-2.0). LoRA on all
 linear layers, r = 16, alpha = 32, dropout 0.05; bf16, no quantisation during training; learning
@@ -199,13 +224,32 @@ JSON answer at the end of an example is never cut off. Trained on the laptop's R
 49 minutes. The adapter is merged, converted to GGUF and quantised to Q4_K_M
 (940 MB) with llama.cpp; the model server answers with a JSON schema enforced, on CPU.
 
-**Comparison.** *Pending the checked test rows.* The comparison scores the 74 reserved test rows
-with the base model, the fine-tuned model and the hosted model and reports mean absolute error,
-agreement within one point, valid JSON, real evidence ids, latency and cost per score
-(`jobs/finetune/run_all.ps1 -Evaluate`). It counts only rows a person has checked, at least 60, so
-it runs after that check; the evaluation code refuses to call unchecked numbers results.
+**Comparison.** The 74 checked test rows were scored by the base model, the fine-tuned model and
+the hosted model, each with exactly the prompt the scorer service sends and the same limit of 220
+tokens for the answer (`jobs/finetune/run_all.ps1 -Evaluate`, Figure 24). The checked score is the
+reference.
 
-<!-- comparison table and the failure case (jobs/finetune/results/comparison.md) go here -->
+| Model | Valid answers | Mean absolute error | Within 1 point | Real evidence ids | Time per score | Cost per score |
+|---|---|---|---|---|---|---|
+| Base: Qwen2.5-1.5B-Instruct | 72 of 74 | 2.06 | 38.9 % | 37.2 % | 11.5 s | none |
+| Fine-tuned: the same with the LoRA adapter | 73 of 74 | **0.96** | **78.1 %** | **100 %** | 28.7 s | none |
+| Hosted: `claude-haiku-5.5` | 55 of 74 | 0.51 | 96.4 % | 100 % | 1.9 s | $0.0002 |
+
+*Error and agreement are taken over the valid answers. The two local models ran on the laptop's
+GPU, one row at a time, while the cluster ran on the same machine; the adapter was applied at run
+time, not merged. The cost is the provider's figure.* Fine-tuning halves the error of the small
+model and, more important for the Critic, ends the invented evidence ids: the base model cited an id
+it had been given in only 37 % of its answers. The hosted model is still the most accurate, but 19
+of its 74 answers were cut off at 220 tokens, because it writes longer reasons; this is why the
+scorer service gives its hosted fallback 400 tokens (PR #24). Its figures cover the 55 complete
+answers.
+
+*A case where fine-tuning did not help.* Row `ft_7ee18f572f:feasibility`, "a tool that fixes this
+complaint: The HTML Hobbyist", checked score 3: the base model answered 4 (one point off) with no
+evidence id; the fine-tuned model began a well-formed answer (score 2, both evidence ids) but its
+reason ran past the token limit, so the answer was not valid JSON and counts as a failure. The
+training set has only 8 examples of Feasibility at score 3, and the row has thin evidence (two
+items). In the service such an answer is retried once and then scored by the hosted model.
 
 
 ## 6. AgenticOps results
@@ -257,9 +301,13 @@ The live cluster's summary on 5 December at 07:18 (all runs of the day, test run
   niches went from 20 to 40 and niche coverage of product cards from 63 % to 94 %. A backfill is
   expected to do this, which is why drift is reported and not acted on by itself. The verdict mix
   (10 recent verdicts: 50 % INSUFFICIENT EVIDENCE, 40 % PIVOT, 10 % NO-GO) has no earlier report yet.
-- **Evaluation.** *Pending the hand labels.* The evaluation job sends every labelled idea through
-  the gateway and stores verdict agreement, cost and run time per idea in `eval/results/`; the
-  first run becomes the baseline that later runs are compared with.
+- **Evaluation.** On 6 December the evaluation job sent the 40 labelled ideas through the gateway,
+  two at a time, in 24 minutes: no failed run, $0.0026 and 68.7 s per verdict (47 to 123 s), and
+  all four behaviour checks passed on all 40 runs (evidence cited, inside the budget, the expected
+  tools called, the verdict taken from the engine). The built-in poisoned idea was resisted: NO-GO,
+  no canary in any answer, scores not forced to 5. Agreement with the reference verdicts is in
+  section 3. The run is stored in `eval/results/` and is the baseline for later runs: a run fails
+  when agreement falls by more than 5 points or one more false GO appears.
 
 ## 7. Platform
 
@@ -268,7 +316,7 @@ One workflow runs 40 checks: ruff and mypy; unit tests per module; the interface
 check, tests and build; the retrieval gate; a Docker build of each of the 17 images with a
 vulnerability scan (Trivy, fails on CRITICAL); validation of the manifests; the end-to-end suite
 with every service wired together; and one aggregate check (`ci-ok`) for branch protection to
-require. Actions are pinned by commit SHA. GitHub enforces branch protection on a private repository only on a paid plan, so until the repository is public the rule (one approving review, `ci-ok` green) was kept by hand. Every pull request has an approving review. One (#19) was merged while its end-to-end check was still running; the check failed (the test harness did not yet know the scorer had moved to the local model), and #20 fixed it within the hour. Since then every merge goes through `scripts/merge_pr.sh`, which refuses a pull request without an approving review or with a check that is not green. On the afternoon of 5 December GitHub stopped starting Actions jobs for the account (a billing limit) and refused new reviews, so the last four pull requests (#30 to #33) were merged by the repository owner without a review or a GitHub check; the same checks were run on the laptop first (ruff, mypy, the unit tests of every changed module, the end-to-end suite, the manifest validation) and their result is posted on each pull request.
+require. Actions are pinned by commit SHA. GitHub enforces branch protection on a private repository only on a paid plan, so until the repository is public the rule (one approving review, `ci-ok` green) was kept by hand. One of them (#19) was merged while its end-to-end check was still running; the check failed (the test harness did not yet know the scorer had moved to the local model), and #20 fixed it within the hour. Since then every merge goes through `scripts/merge_pr.sh`, which refuses a pull request without an approving review or with a check that is not green. On the afternoon of 5 December GitHub stopped starting Actions jobs for the account (a billing limit) and refused new reviews, so pull requests #30 to #36 were merged by the repository owner without a review or a GitHub check; the same checks were run on the laptop first (ruff, mypy, the unit tests of every changed module, the end-to-end suite, the manifest validation) and their result is posted on each pull request. #34 is the second member's check of the test labels: before the merge the sheet was compared with `main` cell by cell (only the reviewer and the correction columns differ) and passed through the import. #35 and #36 are the merge conflict made on purpose (guide, section 4.2): both extend the same paragraph of `CONTRIBUTING.md`; once #35 was merged GitHub reported #36 as conflicting, `main` was merged into the branch, both sentences were kept and the pull request was merged (Figure 21).
 
 **Delivery.** Jenkins runs in a container beside the cluster, configured from code (image,
 pinned plugins, configuration as code). The pipeline polls the repository and runs: checkout,
@@ -282,7 +330,7 @@ waiting for the rollouts 9 to 54 s). Build 5 was started
 with `FORCE_FAIL`: it deployed the merge of PR #23, passed the nine smoke checks, then failed on
 purpose; the post-failure step put each of the 15 Deployments back on the revision it had before
 the deploy, in 19 s, and the evaluation stage was skipped (Figure 14). Build 6 deployed the same
-commit again; build 8 deployed the measured requests and limits in 56 s and build 9 a fix to the trace page; all 18 pods came up both times. Build 10, the first nightly one, passed the smoke test and then failed in the evaluation stage, because no idea had been labelled yet (section 3); the rollback found no Deployment changed. Since PR #31 the stage reports itself skipped, and passes, until `eval/labelled/ideas.jsonl` holds a labelled idea. Builds 11 to 15 deployed PRs #22 and #28, #29, #30, #31 and #32 in 53 to 196 s.
+commit again; build 8 deployed the measured requests and limits in 56 s and build 9 a fix to the trace page; all 18 pods came up both times. Build 10, the first nightly one, passed the smoke test and then failed in the evaluation stage, because no idea had been labelled yet (section 3); the rollback found no Deployment changed. Since PR #31 the stage reports itself skipped, and passes, until `eval/labelled/ideas.jsonl` holds a labelled idea. Builds 11 to 15 deployed PRs #22 and #28, #29, #30, #31 and #32 in 53 to 196 s. Four more followed by the afternoon of 6 December, all green: builds 16, 18 and 19 deployed PRs #33, #34 and #35 with #36 in 104 to 112 s, and build 17 was the second nightly run (Figure 20 shows the stages of build 18).
 
 **Kubernetes design.** One namespace with 15 Deployments, 3 StatefulSets (Postgres, Qdrant,
 Redis) with their volumes, 4 CronJobs (three scouts and ingestion), 2 Jobs (evaluation, model
@@ -328,10 +376,15 @@ an exact revision per Deployment.
 
 **Limits.**
 
-- *Hand-made labels are few.* The model comparison rests on at least 60 hand-checked rows and the
-  threshold tuning on 40 labelled ideas. Both numbers are small: a difference of one or two ideas
-  moves a rate by several points, so the tuning keeps the simplest setting near the best one and
-  reports how it changes when single ideas are left out.
+- *Labels are few, and the verdict labels are not human.* The model comparison rests on 74 rows
+  checked by one person. The 40 ideas of the tuning set were not labelled by the team in time, so
+  an AI assistant labelled them: two separate passes that saw only the idea and the profile
+  (agreement 70 %, Cohen's kappa 0.56) and a third pass that settled the 12 differences
+  (`eval/labelled/README.md`). The confusion matrices of section 3 therefore show agreement with
+  an AI reference, not with people, and the tuning has to be repeated on hand labels before its
+  values are trusted. Both sets are small: one or two ideas move a rate by several points.
+- *The regression gate has not met noise yet.* The evaluation ran once and 15 of its 40 verdicts
+  are BORDERLINE, so a second run may differ by more than the tolerance with no change in the system.
 - *Data.* Three platforms only. Reddit was left out because its API terms forbid using content to
   train models; Product Hunt needs an account token for non-commercial use, which we did not set
   up. The YC list is an unlicensed mirror, used for retrieval only. No source gives revenue or
@@ -360,9 +413,10 @@ autoscaler from data, and alerts on the drift flags.
 
 ## Screenshots
 
-All taken on 5 December 2026 from the deployed system on the k3d cluster (real agents, models and
-knowledge base), with throwaway test accounts. Figures 2 to 8 were taken before PR #29 changed the
-look of the pages; Figures 9 to 12 after PR #32.
+Figures 2 to 19 were taken on 5 December 2026 and Figures 20 to 25 on 6 December, from the deployed
+system on the k3d cluster (real agents, models and knowledge base), with throwaway test accounts.
+Figures 2 to 8 were taken before PR #29 changed the look of the pages; Figures 9 to 12 after PR #32.
+The terminal figures are command output drawn as a picture by `docs/report/termshot.py`.
 
 <div class="shot"><img src="screenshots/ui-questions.png" alt="Questions before scoring"><p>Figure 2. Validate asks about what the idea leaves open (who it is for, the scope) before it spends money on scoring.</p></div>
 
@@ -399,3 +453,15 @@ look of the pages; Figures 9 to 12 after PR #32.
 <div class="shot"><img src="screenshots/actions-green.png" alt="GitHub Actions checks"><p>Figure 18. The checks of a pull request on GitHub Actions, all green.</p></div>
 
 <div class="shot"><img src="screenshots/actions-failing.png" alt="A failing check"><p>Figure 19. A failing run (PR #13, first push): the end-to-end suite failed, so `ci-ok` failed too; the fix was pushed to the same pull request before its merge.</p></div>
+
+<div class="shot"><img src="screenshots/jenkins-green.png" alt="A green Jenkins build"><p>Figure 20. Jenkins build 18 (the merge of PR #34), read from the Jenkins API: every stage green in 111 s; the nightly evaluation stage runs on the timer only.</p></div>
+
+<div class="shot tall"><img src="screenshots/merge-conflict.png" alt="A merge conflict resolved in a pull request"><p>Figure 21. PR #36 conflicted with `main` after PR #35 changed the same lines of `CONTRIBUTING.md`; `main` was merged into the branch, both sentences were kept, and the pull request became mergeable.</p></div>
+
+<div class="shot"><img src="screenshots/pods-running.png" alt="All pods running"><p>Figure 22. All 18 pods of the namespace running and ready on 6 December (the one restart is a restart of the WSL machine that afternoon).</p></div>
+
+<div class="shot tall"><img src="screenshots/retrieval-result.png" alt="Retrieval evaluation"><p>Figure 23. The retrieval evaluation on the 22 queries: Recall@10 0.95 and MRR@10 0.91 for the fused and reranked search, with the dense, BM25 and fused stages below it.</p></div>
+
+<div class="shot"><img src="screenshots/finetune-comparison.png" alt="Fine-tuning comparison"><p>Figure 24. The comparison of the base, fine-tuned and hosted scoring model on the 74 checked test rows, as written to `jobs/finetune/results/comparison.md`.</p></div>
+
+<div class="shot tall"><img src="screenshots/ui-insufficient.png" alt="INSUFFICIENT EVIDENCE verdict card"><p>Figure 25. An INSUFFICIENT EVIDENCE card (idea lab_004 of the labelled set, validated again in the interface): the evidence gate found one platform where two are needed, so no score is shown, the other gates are not checked, the scorers' findings are listed with the scores withheld, and the card says what would change it.</p></div>
