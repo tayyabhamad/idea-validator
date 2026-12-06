@@ -58,6 +58,8 @@ Read [docs/architecture.md](docs/architecture.md) first. It is the contract betw
   it waits for the checks and merges only when every one passed or was skipped. When GitHub cannot
   start the checks, run them on your machine (ruff, mypy, the tests of every changed module, the
   end-to-end suite, `scripts/validate_manifests.py`) and post the result on the pull request first.
+- A branch that conflicts with `main` is fixed inside its pull request: merge `main` into the
+  branch, resolve, push. Do not rebase a branch that is already under review.
 - One issue per task, linked from its pull request. Small branches with one purpose.
 - Conventional commits: `feat(verdict): add duplicate gate`, `fix(kb): dedupe by url`, `test(scouts): add source failure case`.
 - Every use of an AI tool is recorded in `docs/ai-usage-log.md`: what was asked for, what was changed, and why.
