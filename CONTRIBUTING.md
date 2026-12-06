@@ -53,11 +53,13 @@ Read [docs/architecture.md](docs/architecture.md) first. It is the contract betw
 
 ## Git
 
-- `main` takes pull requests only, with one approving review and all checks green. While the
-  repository is private GitHub does not enforce this, so merge with `scripts/merge_pr.sh <number>`:
-  it waits for the checks and merges only when every one passed or was skipped. When GitHub cannot
-  start the checks, run them on your machine (ruff, mypy, the tests of every changed module, the
-  end-to-end suite, `scripts/validate_manifests.py`) and post the result on the pull request first.
+- `main` takes pull requests only, with one approving review and all checks green. GitHub enforces
+  this since the repository became public (branch protection: one approving review from someone
+  other than the author, the `ci-ok` check required, no force push). Merge with
+  `scripts/merge_pr.sh <number>`: it waits for the checks and merges only when every one passed or
+  was skipped. When GitHub cannot start the checks, run them on your machine (ruff, mypy, the unit
+  tests of every module and not only of the changed ones, the end-to-end suite,
+  `scripts/validate_manifests.py`) and post the result on the pull request first.
 - A branch that conflicts with `main` is fixed inside its pull request: merge `main` into the
   branch, resolve, push. Do not rebase a branch that is already under review.
 - One issue per task, linked from its pull request. Small branches with one purpose.
