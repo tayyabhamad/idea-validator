@@ -55,7 +55,9 @@ Read [docs/architecture.md](docs/architecture.md) first. It is the contract betw
 
 - `main` takes pull requests only, with one approving review and all checks green. While the
   repository is private GitHub does not enforce this, so merge with `scripts/merge_pr.sh <number>`:
-  it waits for the checks and merges only when every one passed or was skipped.
+  it waits for the checks and merges only when every one passed or was skipped. When GitHub cannot
+  start the checks, run them on your machine (ruff, mypy, the tests of every changed module, the
+  end-to-end suite, `scripts/validate_manifests.py`) and post the result on the pull request first.
 - One issue per task, linked from its pull request. Small branches with one purpose.
 - Conventional commits: `feat(verdict): add duplicate gate`, `fix(kb): dedupe by url`, `test(scouts): add source failure case`.
 - Every use of an AI tool is recorded in `docs/ai-usage-log.md`: what was asked for, what was changed, and why.
