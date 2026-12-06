@@ -330,7 +330,7 @@ waiting for the rollouts 9 to 54 s). Build 5 was started
 with `FORCE_FAIL`: it deployed the merge of PR #23, passed the nine smoke checks, then failed on
 purpose; the post-failure step put each of the 15 Deployments back on the revision it had before
 the deploy, in 19 s, and the evaluation stage was skipped (Figure 14). Build 6 deployed the same
-commit again; build 8 deployed the measured requests and limits in 56 s and build 9 a fix to the trace page; all 18 pods came up both times. Build 10, the first nightly one, passed the smoke test and then failed in the evaluation stage, because no idea had been labelled yet (section 3); the rollback found no Deployment changed. Since PR #31 the stage reports itself skipped, and passes, until `eval/labelled/ideas.jsonl` holds a labelled idea. Builds 11 to 15 deployed PRs #22 and #28, #29, #30, #31 and #32 in 53 to 196 s. Four more followed by the afternoon of 6 December, all green: builds 16, 18 and 19 deployed PRs #33, #34 and #35 with #36 in 104 to 112 s, and build 17 was the second nightly run (Figure 20 shows the stages of build 18).
+commit again; build 8 deployed the measured requests and limits in 56 s and build 9 a fix to the trace page; all 18 pods came up both times. Build 10, the first nightly one, passed the smoke test and then failed in the evaluation stage, because no idea had been labelled yet (section 3); the rollback found no Deployment changed. Since PR #31 the stage reports itself skipped, and passes, until `eval/labelled/ideas.jsonl` holds a labelled idea. Builds 11 to 15 deployed PRs #22 and #28, #29, #30, #31 and #32 in 53 to 196 s. Four more followed by the afternoon of 6 December, all green: builds 16, 18 and 19 deployed PRs #33, #34 and #35 with #36 in 104 to 112 s, and build 17 was the second nightly run (Figure 20 shows the stages of build 18). Build 20 deployed #37 in 63 s. It was started by hand: the Jenkins container had been restarted that afternoon, and after a restart the job has no triggers until one build has run (section 8).
 
 **Kubernetes design.** One namespace with 15 Deployments, 3 StatefulSets (Postgres, Qdrant,
 Redis) with their volumes, 4 CronJobs (three scouts and ingestion), 2 Jobs (evaluation, model
@@ -403,6 +403,9 @@ an exact revision per Deployment.
   and has to be started again. We saw this once, when a merge was deployed during a Discover run.
 - *Observability.* One dashboard page instead of Prometheus and Grafana, and drift is compared
   with the previous report only, with no alerting.
+- *Jenkins after a restart.* The job is recreated from configuration as code without the triggers of the
+  Jenkinsfile, so polling and the nightly run stop until one build is started by hand. The triggers
+  belong in the job definition.
 - *Branch protection came late.* GitHub enforces it only since 6 December, when the repository became public; #30 to #37 were merged without a review, and #30 to #36 without a GitHub check (section 7).
 
 **Next steps.** A fourth source (Product Hunt with a token), more labelled ideas from more
